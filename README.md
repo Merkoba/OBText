@@ -124,6 +124,41 @@ The subtle control dock lives in the **top-right corner**:
 
 ---
 
+## 🧩 Scripting API
+
+OBText exposes `window.obtext` so you can drive it from the browser console, a userscript (Tampermonkey / Violentmonkey) or a browser extension, e.g. to show LLM replies, build results, notifications, or to turn a spare screen into a live display. No server or URL parameters needed.
+
+```js
+obtext.show(text, { duration })          // Show now; interrupts the playlist, which resumes after. Queued. Returns a Promise<boolean>
+obtext.set_script(text, { play, save })  // Replace the playlist (play defaults to true; save persists it across reloads)
+obtext.get_script()
+obtext.play() / obtext.stop() / obtext.restart()
+obtext.set_theme(id) / obtext.themes()   // neon, sunset, aurora, terminal, paper, mono
+obtext.set(name, value) / obtext.get(name)   // loop, pace ("relaxed" | "normal" | "quick"), progress, pause_on_blur
+obtext.state()                           // { running, paused, done, interrupting, queued, index, count, theme, settings }
+obtext.on(event, fn)                     // "slide" | "end" | "state"; returns an unsubscribe function
+obtext.help()                            // Prints this summary in the console
+```
+
+`show()` messages always play through, even when the page is unfocused or hidden (e.g. while you're typing in the devtools console); the focus-pause setting only applies to the playlist.
+
+Text uses the same syntax as the editor (`---` between slides, `*cyan*` `_pink_` `~green~`). Errors (unknown theme / setting) throw with the list of valid values. A `obtext:ready` window event fires once the API is available.
+
+Example userscript that runs on the OBText page and announces the time every minute:
+
+```js
+// ==UserScript==
+// @name   OBText clock
+// @match  file:///*/obtext/index.html
+// ==/UserScript==
+
+setInterval(() => {
+  obtext.show(`It's *${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}*`)
+}, 60000)
+```
+
+---
+
 ## 🎨 Visual Architecture & Styling
 
 ### Themes

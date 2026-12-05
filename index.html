@@ -270,6 +270,26 @@
             </li>
         </ol>
 
+        <div class="info-api">
+            <div class="info-api-head">
+                <b>Scriptable</b>
+                <span>Drive it from the browser console, a userscript or an extension through
+                    <code>window.obtext</code>. Handy for showing LLM replies, build results, notifications, or
+                    turning a spare screen into a live display.</span>
+            </div>
+
+            <pre class="info-code"><span class="c-dim">// show something now; the playlist resumes after</span>
+obtext.show(<span class="c-str">"Build *passed* ✅"</span>)
+
+<span class="c-dim">// replace the playlist</span>
+obtext.set_script(<span class="c-str">"Hello\n---\nWorld"</span>)
+
+<span class="c-dim">// react to playback</span>
+obtext.on(<span class="c-str">"slide"</span>, s =&gt; console.log(s.text))
+
+obtext.help()  <span class="c-dim">// everything else</span></pre>
+        </div>
+
         <div class="info-keys">
             <span><kbd>Space</kbd> play / stop</span>
             <span><kbd>R</kbd> restart</span>

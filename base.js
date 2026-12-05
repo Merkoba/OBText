@@ -2,6 +2,7 @@
 
 let STORAGE_KEY = `obtext_script`
 let THEME_KEY = `obtext_theme`
+let API_VERSION = `1`
 let SLIDE_IN_DELAY = 60
 let APPLY_START_DELAY = 800
 let INTRO_DURATION = 5000
@@ -89,6 +90,9 @@ let theme_grid = document.getElementById(`theme_grid`)
 let settings = {}
 let applied_script = ``
 let slides = []
+let interrupt = null
+let interrupt_queue = []
+let last_state = ``
 let active_timeouts = []
 let current_chars = []
 let current_index = -1
@@ -274,7 +278,7 @@ function parse_script(raw) {
       .filter(l => l.length)
 
     if (lines.length) {
-      result.push({ lines, duration: compute_duration(lines) })
+      result.push({ text: chunk.trim(), lines, duration: compute_duration(lines) })
     }
   }
 
@@ -399,19 +403,24 @@ function clear_stage(callback) {
   })
 }
 
-// Index of the slide after `index`, or -1 when playback should end.
+// The slides being played right now: an interrupt from obtext.show() or the playlist
+function get_slides() {
+  return interrupt ? interrupt.slides : slides
+}
+
+// Index of the slide after `index`, or -1 when the current list is over.
 // Decided when the slide ends (not when it starts) so toggling loop mid-slide takes effect.
 function get_next_index(index) {
-  if (index < slides.length - 1) {
+  if (index < get_slides().length - 1) {
     return index + 1
   }
 
-  return settings.loop ? 0 : -1
+  return (settings.loop && !interrupt) ? 0 : -1
 }
 
 // Shows a slide, then schedules its exit and the next slide (or the end of playback)
 function show_slide(index) {
-  let slide = slides[index]
+  let slide = get_slides()[index]
   let chars = build_slide_dom(slide)
   current_index = index
   current_chars = chars
@@ -421,6 +430,7 @@ function show_slide(index) {
   phase_counter += 1
 
   update_ui()
+  emit(`slide`, { index, count: get_slides().length, text: slide.text, interrupt: Boolean(interrupt) })
 
   add_timeout(() => {
     animate_in(chars)
@@ -430,22 +440,26 @@ function show_slide(index) {
   add_timeout(() => {
     let next = get_next_index(index)
 
-    if (next < 0) {
-      is_running = false
-      is_done = true
-      update_ui()
+    if ((next < 0) && !interrupt) {
+      finish_playback()
       return
     }
 
-    // Moves on to the next slide
+    // Moves on to the next slide, or hands back after an interrupt
     let advance = () => {
+      if (next < 0) {
+        finish_interrupt()
+        return
+      }
+
       animate_out(chars, () => {
         show_slide(next)
       })
     }
 
-    // Page is hidden / unfocused: keep this fully shown slide up and wait (see sync_pause)
-    if (is_away()) {
+    // Page is hidden / unfocused: keep this fully shown slide up and wait (see sync_pause).
+    // obtext.show() messages never hold: the console / an extension usually has focus when they're sent.
+    if (is_away() && !interrupt) {
       held_step = advance
       set_paused(true)
       return
@@ -453,6 +467,69 @@ function show_slide(index) {
 
     advance()
   }, slide.duration)
+}
+
+// Playback reached the end: the last slide stays on screen
+function finish_playback() {
+  is_running = false
+  is_done = true
+  update_ui()
+  emit(`end`, {})
+}
+
+// ---------- Interrupts (obtext.show) ----------
+
+// Plays a one-off list of slides on top of the playlist, remembering where to resume
+function begin_interrupt(item, resume_index) {
+  interrupt = { ...item, resume_index }
+  clear_all_timeouts()
+  end_intro()
+  hide_toast()
+  set_paused(false)
+  is_running = true
+  is_done = false
+  update_ui()
+  reset_progress()
+
+  clear_stage(() => {
+    show_slide(0)
+  })
+}
+
+// An interrupt finished: play the next queued one, resume the playlist, or end
+function finish_interrupt() {
+  let done = interrupt
+  interrupt = null
+  done.resolve(true)
+
+  if (interrupt_queue.length) {
+    begin_interrupt(interrupt_queue.shift(), done.resume_index)
+    return
+  }
+
+  // Wasn't playing before the interrupt: leave its last slide up, like a normal end
+  if ((done.resume_index < 0) || !slides.length) {
+    finish_playback()
+    return
+  }
+
+  reset_progress()
+
+  clear_stage(() => {
+    show_slide(Math.min(done.resume_index, slides.length - 1))
+  })
+}
+
+// Drops the current and queued interrupts; their promises resolve to false
+function cancel_interrupts() {
+  for (let item of [interrupt, ...interrupt_queue]) {
+    if (item) {
+      item.resolve(false)
+    }
+  }
+
+  interrupt = null
+  interrupt_queue = []
 }
 
 // ---------- Playback controls ----------
@@ -472,6 +549,7 @@ function start_presentation(delay = 0) {
   }
 
   clear_all_timeouts()
+  cancel_interrupts()
   hide_cursor()
   hide_toast()
   set_paused(false)
@@ -494,6 +572,7 @@ function start_presentation(delay = 0) {
 // Stops playback and clears the stage
 function stop_presentation() {
   clear_all_timeouts()
+  cancel_interrupts()
   set_paused(false)
   is_running = false
   is_done = false
@@ -561,10 +640,15 @@ function update_ui() {
   let shown = (current_index >= 0) ? (current_index + 1) : `–`
   dock_status.dataset.state = state
   document.body.classList.toggle(`is-running`, is_running)
-  slide_counter.textContent = shown + ` / ` + slides.length
+  slide_counter.textContent = shown + ` / ` + get_slides().length
   btn_start.disabled = is_running || !slides.length
   btn_stop.disabled = !is_running && !current_chars.length
   btn_restart.disabled = !slides.length
+
+  if (state !== last_state) {
+    last_state = state
+    emit(`state`, get_state())
+  }
 }
 
 // Briefly shows a small message at the bottom of the screen
@@ -929,6 +1013,152 @@ function on_keydown(e) {
   }
 }
 
+// ---------- Public API (window.obtext) ----------
+
+// Fires a window event named "obtext:<name>" for obtext.on() listeners
+function emit(name, detail) {
+  window.dispatchEvent(new CustomEvent(`obtext:` + name, { detail }))
+}
+
+// Snapshot of the playback state
+function get_state() {
+  return {
+    running: is_running,
+    paused: is_paused,
+    done: is_done,
+    interrupting: Boolean(interrupt),
+    queued: interrupt_queue.length,
+    index: current_index,
+    count: get_slides().length,
+    theme: current_theme,
+    settings: { ...settings }
+  }
+}
+
+// Shows text right away on top of the playlist, which resumes afterwards.
+// Calls made while one is showing are queued. Resolves true once shown, false if cancelled.
+function api_show(text, opts = {}) {
+  let list = parse_script(String(text))
+
+  if (!list.length) {
+    return Promise.resolve(false)
+  }
+
+  if (opts.duration) {
+    for (let slide of list) {
+      slide.duration = Math.max(500, Number(opts.duration))
+    }
+  }
+
+  return new Promise((resolve) => {
+    let item = { slides: list, resolve }
+
+    if (interrupt) {
+      interrupt_queue.push(item)
+      return
+    }
+
+    begin_interrupt(item, (is_running && !interrupt) ? current_index : -1)
+  })
+}
+
+// Replaces the playlist (and the editor text). Plays it unless { play: false };
+// only persists it across reloads with { save: true }.
+function api_set_script(text, opts = {}) {
+  let raw = String(text)
+  editor_input.value = raw
+  load_script(raw)
+
+  if (opts.save) {
+    storage_set(STORAGE_KEY, raw)
+  }
+
+  if ((opts.play === false) || !slides.length) {
+    stop_presentation()
+    return
+  }
+
+  clear_all_timeouts()
+  is_running = false
+  start_presentation()
+}
+
+// Switches theme; throws on unknown ids so typos are obvious in the console
+function api_set_theme(id) {
+  if (!THEMES.some(t => t.id === id)) {
+    throw new Error(`Unknown theme "${id}". Available: ` + THEMES.map(t => t.id).join(`, `))
+  }
+
+  set_theme(id)
+}
+
+// Changes a setting (loop, pace, progress, pause_on_blur) with validation
+function api_set(name, value) {
+  if (!(name in SETTINGS)) {
+    throw new Error(`Unknown setting "${name}". Available: ` + Object.keys(SETTINGS).join(`, `))
+  }
+
+  if (name === `pace`) {
+    if (!(value in PACES)) {
+      throw new Error(`Unknown pace "${value}". Available: ` + Object.keys(PACES).join(`, `))
+    }
+
+    set_setting(name, value)
+    return
+  }
+
+  set_setting(name, Boolean(value))
+}
+
+// Reads a setting's current value
+function api_get(name) {
+  return settings[name]
+}
+
+// Subscribes to "slide", "end" or "state"; returns a function that unsubscribes
+function api_on(name, fn) {
+  let handler = (e) => fn(e.detail)
+  window.addEventListener(`obtext:` + name, handler)
+  return () => window.removeEventListener(`obtext:` + name, handler)
+}
+
+// Prints a usage summary to the console
+function api_help() {
+  console.log([
+    `OBText API (v${API_VERSION})`,
+    ``,
+    `obtext.show(text, { duration })     Show text now (interrupts, then the playlist resumes). Queued. Returns a Promise.`,
+    `obtext.set_script(text, { play, save })   Replace the playlist. play defaults to true, save to false.`,
+    `obtext.get_script()                 Current playlist text`,
+    `obtext.play() / stop() / restart()  Playback`,
+    `obtext.set_theme(id) / themes()     ` + THEMES.map(t => t.id).join(`, `),
+    `obtext.set(name, value) / get(name) loop, pace (relaxed|normal|quick), progress, pause_on_blur`,
+    `obtext.state()                      Playback state snapshot`,
+    `obtext.on(event, fn)                "slide" | "end" | "state"; returns an unsubscribe function`,
+    ``,
+    `Text uses the editor syntax: --- between slides, *cyan* _pink_ ~green~ highlights.`,
+    `Example: obtext.show("Build *passed* ✅", { duration: 4000 })`
+  ].join(`\n`))
+}
+
+// Frozen so page scripts / userscripts can't accidentally replace parts of it
+let api = Object.freeze({
+  version: API_VERSION,
+  show: api_show,
+  set_script: api_set_script,
+  get_script: () => applied_script,
+  play: () => start_presentation(),
+  stop: stop_presentation,
+  restart: restart_presentation,
+  set_theme: api_set_theme,
+  themes: () => THEMES.map(t => t.id),
+  set: api_set,
+  get: api_get,
+  state: get_state,
+  on: api_on,
+  help: api_help
+})
+
 // ---------- Init ----------
 
 bind_button(btn_editor, () => toggle_modal(editor, open_editor))
@@ -961,3 +1191,6 @@ editor_input.value = storage_get(STORAGE_KEY, DEFAULT_SCRIPT)
 load_script(editor_input.value)
 update_ui()
 begin_intro()
+window.obtext = api
+emit(`ready`, get_state())
+console.info(`%cOBText%c is scriptable: run obtext.help()`, `color:#00e5ff;font-weight:bold`, ``)

@@ -1975,3 +1975,56 @@ body.is-paused *::before,
 body.is-paused *::after {
     animation-play-state: paused !important;
 }
+
+/* Scripting section of the info modal */
+.info-api {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.info-api-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13.5px;
+    font-weight: 300;
+    line-height: 1.55;
+}
+
+.info-api-head b {
+    font-weight: 500;
+    color: #ffffff;
+}
+
+.info-api-head code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--neon-cyan);
+}
+
+.info-code {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.85);
+    white-space: pre-wrap;
+    user-select: text;
+}
+
+.info-code .c-dim {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.info-code .c-str {
+    color: var(--neon-green);
+}

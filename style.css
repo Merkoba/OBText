@@ -232,24 +232,36 @@ body {
 }
 
 /* Special Neon Highlight Styles */
-.highlight-cyan .char.visible {
+.highlight-cyan .char {
     background: linear-gradient(135deg, #ffffff 0%, var(--neon-cyan) 45%, var(--neon-purple) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.highlight-cyan .char.visible {
     filter: drop-shadow(0 0 18px rgba(0, 229, 255, 0.5));
 }
 
-.highlight-green .char.visible {
+.highlight-green .char {
     background: linear-gradient(135deg, #dfffee 0%, var(--neon-green) 55%, var(--neon-cyan) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.highlight-green .char.visible {
     filter: drop-shadow(0 0 22px rgba(0, 255, 136, 0.6));
 }
 
-.highlight-pink .char.visible {
+.highlight-pink .char {
     background: linear-gradient(135deg, #ffe5f2 0%, var(--neon-pink) 50%, var(--neon-purple) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.highlight-pink .char.visible {
     filter: drop-shadow(0 0 22px rgba(255, 0, 127, 0.65));
 }
 
@@ -356,6 +368,138 @@ body.is-running .dock:hover,
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
 
+/* =========================================================
+   Load-time intro: draws attention to the dock
+   ========================================================= */
+
+.dock::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 1px solid var(--neon-cyan);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.45);
+    opacity: 0;
+    pointer-events: none;
+}
+
+body.intro .dock {
+    opacity: 1;
+    background: rgba(12, 12, 20, 0.6);
+    border-color: rgba(0, 229, 255, 0.35);
+    box-shadow: 0 0 30px rgba(0, 229, 255, 0.18), 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+body.intro .dock::after {
+    animation: dock-ping 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+body.intro .dock-btn {
+    animation: dock-btn-wake 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.intro .dock-btn:nth-of-type(2) { animation-delay: 0.08s; }
+body.intro .dock-btn:nth-of-type(3) { animation-delay: 0.16s; }
+body.intro .dock-btn:nth-of-type(4) { animation-delay: 0.24s; }
+body.intro .dock-btn:nth-of-type(5) { animation-delay: 0.32s; }
+
+@keyframes dock-ping {
+    0% {
+        opacity: 0.9;
+        transform: scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.18, 1.6);
+    }
+}
+
+@keyframes dock-btn-wake {
+    0% {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.8);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.dock-hint {
+    position: fixed;
+    top: 72px;
+    right: 26px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    font-family: 'Space Grotesk', sans-serif;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+    transition:
+        opacity 0.6s ease,
+        transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+        filter 0.6s ease;
+}
+
+body.intro .dock-hint {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+}
+
+.dock-hint-arrow {
+    width: 34px;
+    height: 34px;
+    margin-right: 40px;
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 6px var(--neon-cyan));
+    animation: hint-bob 1.2s ease-in-out infinite;
+}
+
+.dock-hint-text {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-green));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.dock-hint-keys {
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.dock-hint-keys kbd {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.8);
+}
+
+@keyframes hint-bob {
+
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    50% {
+        transform: translate(3px, -5px);
+    }
+}
+
 .dock-btn {
     --accent: #ffffff;
     position: relative;
@@ -418,6 +562,28 @@ body.is-running .dock:hover,
 
 .dock-btn-restart {
     --accent: var(--neon-cyan);
+}
+
+.dock-btn-loop {
+    --accent: #ffd166;
+}
+
+/* Loop off: stay neutral, even on hover */
+.dock-btn-loop:not(.is-on):hover {
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.dock-btn-loop:not(.is-on):hover svg {
+    filter: none;
+}
+
+.dock-btn-loop.is-on {
+    color: var(--accent);
+    background: rgba(255, 209, 102, 0.1);
+}
+
+.dock-btn-loop.is-on svg {
+    filter: drop-shadow(0 0 5px var(--accent));
 }
 
 .dock-btn-restart:hover svg {

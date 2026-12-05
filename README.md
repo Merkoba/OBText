@@ -108,6 +108,7 @@ The subtle control dock lives in the **top-right corner**:
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Restart** | 🔄 | <kbd>R</kbd> | Restarts presentation from slide 1 |
+| **Loop** | 🔁 | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (remembered between sessions) |
 | **Apply Changes** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Applies textarea script without auto-starting |
 | **Close Editor** | ✕ | <kbd>Esc</kbd> | Closes the slide editor |
 

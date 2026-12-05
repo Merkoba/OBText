@@ -1,4 +1,5 @@
 let STORAGE_KEY = `obtext_script`
+let LOOP_KEY = `obtext_loop`
 
 let DEFAULT_SCRIPT = `Use the *container buttons* on the _favorites bar_ of ~Grasshopper~
 ---
@@ -32,6 +33,7 @@ let btn_editor = document.getElementById(`btn_editor`)
 let btn_start = document.getElementById(`btn_start`)
 let btn_stop = document.getElementById(`btn_stop`)
 let btn_restart = document.getElementById(`btn_restart`)
+let btn_loop = document.getElementById(`btn_loop`)
 let dock_status = document.getElementById(`dock_status`)
 let slide_counter = document.getElementById(`slide_counter`)
 
@@ -49,7 +51,24 @@ let current_chars = []
 let current_index = -1
 let is_running = false
 let is_done = false
+let loop_enabled = false
+let phase_counter = 0
 let mouse_timer = null
+let editor_focus_timer = null
+let apply_timer = null
+
+// Split into user-perceived characters so emoji / combined glyphs aren't torn apart
+let grapheme_segmenter = (typeof Intl !== `undefined` && Intl.Segmenter)
+  ? new Intl.Segmenter(undefined, { granularity: `grapheme` })
+  : null
+
+function split_chars(text) {
+  if (grapheme_segmenter) {
+    return Array.from(grapheme_segmenter.segment(text), s => s.segment)
+  }
+
+  return Array.from(text)
+}
 
 function clear_all_timeouts() {
   for (let i = 0; i < active_timeouts.length; i++) {
@@ -154,7 +173,7 @@ function compute_duration(lines) {
       word_count += 1
 
       for (let part of word) {
-        char_count += part.text.length
+        char_count += split_chars(part.text).length
       }
     }
   }
@@ -211,10 +230,10 @@ function build_slide_dom(slide_obj) {
           part_span.classList.add(part.cls)
         }
 
-        for (let c = 0; c < part.text.length; c++) {
+        for (let ch of split_chars(part.text)) {
           let char_span = document.createElement(`span`)
           char_span.className = `char`
-          char_span.textContent = part.text[c]
+          char_span.textContent = ch
           part_span.appendChild(char_span)
           char_elements.push(char_span)
         }
@@ -258,11 +277,10 @@ function animate_out(chars, callback) {
 function run_progress(duration) {
   progress_bar.style.transition = `none`
   progress_bar.style.width = `0%`
-
-  add_timeout(() => {
-    progress_bar.style.transition = `width ` + duration + `ms linear`
-    progress_bar.style.width = `100%`
-  }, 50)
+  // Force a reflow so the reset applies before the new transition starts
+  void progress_bar.offsetWidth
+  progress_bar.style.transition = `width ` + Math.max(0, duration) + `ms linear`
+  progress_bar.style.width = `100%`
 }
 
 function reset_progress() {
@@ -287,10 +305,23 @@ function clear_stage(callback) {
   })
 }
 
+let SLIDE_IN_DELAY = 60
+
+// Decided when the slide ends (not when it starts) so toggling loop mid-slide takes effect
+function get_next_index(index) {
+  if (index < slides.length - 1) {
+    return index + 1
+  }
+
+  return loop_enabled ? 0 : -1
+}
+
 function show_slide(index) {
   let slide = slides[index]
   current_index = index
-  stage.classList.toggle(`phase-2`, (index % 2) === 1)
+  // Alternate accents across the whole run so looping keeps alternating
+  stage.classList.toggle(`phase-2`, (phase_counter % 2) === 1)
+  phase_counter += 1
 
   let chars = build_slide_dom(slide)
   current_chars = chars
@@ -298,23 +329,23 @@ function show_slide(index) {
 
   add_timeout(() => {
     animate_in(chars)
-    run_progress(slide.duration)
-  }, 60)
+    run_progress(slide.duration - SLIDE_IN_DELAY)
+  }, SLIDE_IN_DELAY)
 
-  if (index < slides.length - 1) {
-    add_timeout(() => {
-      animate_out(chars, () => {
-        show_slide(index + 1)
-      })
-    }, slide.duration)
-  }
-  else {
-    add_timeout(() => {
+  add_timeout(() => {
+    let next = get_next_index(index)
+
+    if (next < 0) {
       is_running = false
       is_done = true
       update_ui()
-    }, slide.duration + 60)
-  }
+      return
+    }
+
+    animate_out(chars, () => {
+      show_slide(next)
+    })
+  }, slide.duration)
 }
 
 // ---------- Controls ----------
@@ -324,6 +355,8 @@ function start_presentation() {
     return
   }
 
+  end_intro()
+
   if (!slides.length) {
     open_editor()
     return
@@ -332,6 +365,7 @@ function start_presentation() {
   clear_all_timeouts()
   is_running = true
   is_done = false
+  phase_counter = 0
   update_ui()
   reset_progress()
 
@@ -368,6 +402,23 @@ function toggle_presentation() {
   }
 }
 
+function set_loop(enabled) {
+  loop_enabled = enabled
+
+  try {
+    localStorage.setItem(LOOP_KEY, enabled ? `1` : `0`)
+  }
+  catch (err) {
+    // ignore
+  }
+
+  update_ui()
+}
+
+function toggle_loop() {
+  set_loop(!loop_enabled)
+}
+
 function update_ui() {
   let state = is_running ? `running` : (is_done ? `done` : `idle`)
   dock_status.dataset.state = state
@@ -379,42 +430,67 @@ function update_ui() {
   btn_start.disabled = is_running || !slides.length
   btn_stop.disabled = !is_running && !current_chars.length
   btn_restart.disabled = !slides.length
+
+  btn_loop.classList.toggle(`is-on`, loop_enabled)
+  btn_loop.setAttribute(`aria-pressed`, loop_enabled ? `true` : `false`)
+  btn_loop.title = (loop_enabled ? `Loop: on` : `Loop: off`) + ` (L)`
 }
 
 // ---------- Editor ----------
 
 function format_seconds(ms) {
-  let s = ms / 1000
-  return (s < 60) ? (`~` + Math.round(s) + `s`) : (`~` + Math.floor(s / 60) + `m ` + Math.round(s % 60) + `s`)
+  let s = Math.round(ms / 1000)
+  return (s < 60) ? (`~` + s + `s`) : (`~` + Math.floor(s / 60) + `m ` + (s % 60) + `s`)
 }
 
 function update_editor_meta() {
   let parsed = parse_script(editor_input.value)
   let total = parsed.reduce((acc, s) => acc + s.duration, 0)
   editor_count.textContent = parsed.length + (parsed.length === 1 ? ` slide` : ` slides`)
-  editor_time.textContent = format_seconds(total)
+  editor_time.textContent = format_seconds(total) + (loop_enabled ? ` ↻` : ``)
 }
 
 function is_editor_open() {
   return editor.classList.contains(`open`)
 }
 
-function open_editor() {
-  editor.classList.add(`open`)
-  editor_backdrop.classList.add(`open`)
-  editor.setAttribute(`aria-hidden`, `false`)
-  update_editor_meta()
+function set_editor_open(open) {
+  editor.classList.toggle(`open`, open)
+  editor_backdrop.classList.toggle(`open`, open)
+  editor.setAttribute(`aria-hidden`, open ? `false` : `true`)
+  // Keep the hidden editor out of the tab order / focus
+  editor.inert = !open
+}
 
-  setTimeout(() => {
-    editor_input.focus()
+function open_editor() {
+  end_intro()
+  clearTimeout(apply_timer)
+  reset_apply_button()
+  set_editor_open(true)
+  update_editor_meta()
+  clearTimeout(editor_focus_timer)
+
+  editor_focus_timer = setTimeout(() => {
+    if (is_editor_open()) {
+      editor_input.focus()
+    }
   }, 250)
 }
 
 function close_editor() {
-  editor.classList.remove(`open`)
-  editor_backdrop.classList.remove(`open`)
-  editor.setAttribute(`aria-hidden`, `true`)
-  editor_input.blur()
+  clearTimeout(editor_focus_timer)
+  clearTimeout(apply_timer)
+  reset_apply_button()
+  set_editor_open(false)
+
+  if (editor.contains(document.activeElement)) {
+    document.activeElement.blur()
+  }
+}
+
+function reset_apply_button() {
+  btn_apply.classList.remove(`applied`)
+  btn_apply.querySelector(`.btn-apply-label`).textContent = `Apply`
 }
 
 function toggle_editor() {
@@ -445,10 +521,9 @@ function apply_script() {
 
   btn_apply.classList.add(`applied`)
   btn_apply.querySelector(`.btn-apply-label`).textContent = `Applied`
+  clearTimeout(apply_timer)
 
-  setTimeout(() => {
-    btn_apply.classList.remove(`applied`)
-    btn_apply.querySelector(`.btn-apply-label`).textContent = `Apply`
+  apply_timer = setTimeout(() => {
     close_editor()
   }, 650)
 }
@@ -466,6 +541,15 @@ function get_saved_script() {
   }
 
   return DEFAULT_SCRIPT
+}
+
+function get_saved_loop() {
+  try {
+    return localStorage.getItem(LOOP_KEY) === `1`
+  }
+  catch (err) {
+    return false
+  }
 }
 
 // ---------- Mouse activity (hide cursor + dock while running) ----------
@@ -493,6 +577,7 @@ bind_button(btn_editor, toggle_editor)
 bind_button(btn_start, start_presentation)
 bind_button(btn_stop, stop_presentation)
 bind_button(btn_restart, restart_presentation)
+bind_button(btn_loop, toggle_loop)
 bind_button(btn_apply, apply_script)
 bind_button(btn_editor_close, close_editor)
 
@@ -519,6 +604,20 @@ window.addEventListener(`keydown`, (e) => {
     return
   }
 
+  // While the editor is open only Escape should do anything
+  if (is_editor_open()) {
+    if (e.code === `Escape`) {
+      close_editor()
+    }
+
+    return
+  }
+
+  // Ignore auto-repeat so holding a key doesn't rapidly toggle
+  if (e.repeat) {
+    return
+  }
+
   if (e.code === `Space`) {
     e.preventDefault()
     toggle_presentation()
@@ -530,18 +629,39 @@ window.addEventListener(`keydown`, (e) => {
     e.preventDefault()
     toggle_editor()
   }
-  else if (e.code === `Escape`) {
-    if (is_editor_open()) {
-      close_editor()
-    }
+  else if (e.code === `KeyL`) {
+    toggle_loop()
   }
 })
 
 window.addEventListener(`mousemove`, on_mouse_activity)
 
+// ---------- Intro (points at the dock on load) ----------
+
+let intro_timer = null
+
+function begin_intro() {
+  // Wait a frame so the hint's transition actually plays
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.body.classList.add(`intro`)
+    })
+  })
+
+  intro_timer = setTimeout(end_intro, 5000)
+}
+
+function end_intro() {
+  clearTimeout(intro_timer)
+  document.body.classList.remove(`intro`)
+}
+
 // ---------- Init ----------
 
 create_particles()
+set_editor_open(false)
+loop_enabled = get_saved_loop()
 editor_input.value = get_saved_script()
 load_script(editor_input.value)
 update_ui()
+begin_intro()

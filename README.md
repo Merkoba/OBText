@@ -105,7 +105,7 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
-| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, loop, reading pace, progress bar and focus-pausing (all remembered between sessions) |
+| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, reading pace, progress bar and focus-pausing (all remembered between sessions) |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Restart** | 🔄 | <kbd>R</kbd> | Restarts presentation from slide 1 |
@@ -134,7 +134,8 @@ obtext.set_script(text, { play, save })  // Replace the playlist (play defaults 
 obtext.get_script()
 obtext.play() / obtext.stop() / obtext.restart()
 obtext.set_theme(id) / obtext.themes()   // neon, sunset, aurora, terminal, paper, mono
-obtext.set(name, value) / obtext.get(name)   // loop, pace ("relaxed" | "normal" | "quick"), progress, pause_on_blur
+obtext.set(name, value) / obtext.get(name)   // loop, pace ("relaxed" | "normal" | "quick"), progress, pause_on_blur, font, uppercase
+obtext.fonts()                           // outfit, outfit-light, grotesk, syne, bebas, serif, mono
 obtext.state()                           // { running, paused, done, interrupting, queued, index, count, theme, settings }
 obtext.on(event, fn)                     // "slide" | "end" | "state"; returns an unsubscribe function
 obtext.help()                            // Prints this summary in the console
@@ -167,19 +168,35 @@ Pick a theme in Settings (⚙️ in the dock, or <kbd>S</kbd>), or press <kbd>T<
 | Theme | Look | Animation |
 | :--- | :--- | :--- |
 | **Neon** | Cyber glow, cyan / pink / green neon | 3D character flips with blur |
-| **Sunset** | Synthwave orange & magenta, bold uppercase | Springy skewed rise |
-| **Aurora** | Soft teal / violet light, thin type | Slow defocus-to-sharp |
-| **Terminal** | Green phosphor monospace, heavy scanlines, blinking caret | Typewriter snap-in |
-| **Paper** | Light, warm editorial serif | Gentle fade-up |
+| **Sunset** | Synthwave orange & magenta | Springy skewed rise |
+| **Aurora** | Soft teal / violet light | Slow defocus-to-sharp |
+| **Terminal** | Green phosphor, heavy scanlines, blinking caret | Typewriter snap-in |
+| **Paper** | Light, warm paper | Gentle fade-up |
 | **Mono** | Pure black, no backdrop (great for chroma / overlays) | Clean slide-up |
 
-Each theme is a block of CSS variables under `[data-theme="..."]` in `style.css` (colours, fonts, stage, highlights and the character in/out motion). To add one, copy a block, then register it in the `THEMES` list in `base.js`.
+Each theme is a block of CSS variables under `[data-theme="..."]` in `style.css` (colours, stage, highlights and the character in/out motion). To add one, copy a block, then register it in the `THEMES` list in `base.js`.
+
+### Fonts
+The display font is picked separately in Settings, so any font works with any theme:
+
+| Font | Face |
+| :--- | :--- |
+| **Outfit** (default) | [Outfit](https://fonts.google.com/specimen/Outfit) 800, geometric and heavy |
+| **Outfit Light** | Outfit 300, airy |
+| **Grotesk** | [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) 700, tight and technical |
+| **Syne** | [Syne](https://fonts.google.com/specimen/Syne) 800, wide display |
+| **Bebas** | [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue), condensed caps (great for video titles) |
+| **Serif** | [Fraunces](https://fonts.google.com/specimen/Fraunces) 700, editorial |
+| **Mono** | [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) 500, code / terminal |
+
+Text is shown exactly as you typed it; turn on **All caps** in Settings to uppercase everything (Bebas is a caps-only face, so it always looks uppercase).
+
+Each font is a `[data-font="..."]` block in `style.css` with its own weight, letter spacing and size; register new ones in `FONTS` in `base.js`.
 
 ### Default theme details
 
 - **Stage Card**: Glassmorphism container with backdrop blur, deep shadow, and alternating phase accent colors per slide (cyan / pink themes).
-- **Typography**: Paired with modern Google Fonts:
-  - Display: **[Outfit](https://fonts.google.com/specimen/Outfit)** (heavy weight 800)
+- **Typography**: Display text uses the font chosen in Settings (see Fonts); the UI uses:
   - Accents & Status: **[Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk)**
   - Script Editor: **[JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono)**
 - **Atmosphere**:

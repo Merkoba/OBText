@@ -11,11 +11,22 @@ let CURSOR_IDLE_DELAY = 1800
 // Visuals live in style.css under [data-theme="id"]; swatch is only for the settings preview
 let THEMES = [
   { id: `neon`, name: `Neon`, desc: `Cyber glow, 3D flips`, swatch: [`#07070c`, `#00e5ff`, `#00ff88`, `#ff007f`] },
-  { id: `sunset`, name: `Sunset`, desc: `Synthwave, bold caps`, swatch: [`#14021f`, `#ffb347`, `#ff2a6d`, `#05d9e8`] },
+  { id: `sunset`, name: `Sunset`, desc: `Synthwave orange & magenta`, swatch: [`#14021f`, `#ffb347`, `#ff2a6d`, `#05d9e8`] },
   { id: `aurora`, name: `Aurora`, desc: `Soft light, slow focus`, swatch: [`#030712`, `#5eead4`, `#818cf8`, `#f472b6`] },
   { id: `terminal`, name: `Terminal`, desc: `Phosphor typewriter`, swatch: [`#010702`, `#a8ffbf`, `#ffb000`, `#3cf0ff`] },
-  { id: `paper`, name: `Paper`, desc: `Light editorial serif`, swatch: [`#f3ede2`, `#1f1a14`, `#c84b31`, `#2a4b7c`] },
+  { id: `paper`, name: `Paper`, desc: `Light, warm paper`, swatch: [`#f3ede2`, `#1f1a14`, `#c84b31`, `#2a4b7c`] },
   { id: `mono`, name: `Mono`, desc: `Minimal, no backdrop`, swatch: [`#000000`, `#f5f5f5`, `#4d9fff`, `#ffd23f`] }
+]
+
+// Display fonts, independent of the theme; the CSS lives under [data-font="id"]
+let FONTS = [
+  { id: `outfit`, name: `Outfit`, family: `'Outfit', sans-serif`, weight: 800 },
+  { id: `outfit-light`, name: `Outfit Light`, family: `'Outfit', sans-serif`, weight: 300 },
+  { id: `grotesk`, name: `Grotesk`, family: `'Space Grotesk', sans-serif`, weight: 700 },
+  { id: `syne`, name: `Syne`, family: `'Syne', sans-serif`, weight: 800 },
+  { id: `bebas`, name: `Bebas`, family: `'Bebas Neue', sans-serif`, weight: 400 },
+  { id: `serif`, name: `Serif`, family: `'Fraunces', Georgia, serif`, weight: 700 },
+  { id: `mono`, name: `Mono`, family: `'JetBrains Mono', monospace`, weight: 500 }
 ]
 
 // Reading-time multipliers for the "Reading pace" setting (reveal speed is unaffected)
@@ -30,7 +41,9 @@ let SETTINGS = {
   loop: { key: `obtext_loop`, value: false },
   pause_on_blur: { key: `obtext_pause_blur`, value: true },
   progress: { key: `obtext_progress`, value: true },
-  pace: { key: `obtext_pace`, value: `normal` }
+  pace: { key: `obtext_pace`, value: `normal` },
+  font: { key: `obtext_font`, value: `outfit` },
+  uppercase: { key: `obtext_uppercase`, value: false }
 }
 
 let DEFAULT_SCRIPT = `Use the *container buttons* on the _favorites bar_ of ~Grasshopper~
@@ -84,6 +97,7 @@ let settings_modal = document.getElementById(`settings_modal`)
 let btn_settings_close = document.getElementById(`btn_settings_close`)
 let btn_about = document.getElementById(`btn_about`)
 let theme_grid = document.getElementById(`theme_grid`)
+let font_grid = document.getElementById(`font_grid`)
 
 // ---------- State ----------
 
@@ -707,7 +721,20 @@ function set_setting(name, value) {
 
 // Applies settings that affect the page directly and syncs the settings controls
 function apply_settings() {
+  // A stored font that no longer exists falls back to the default
+  if (!FONTS.some(f => f.id === settings.font)) {
+    settings.font = SETTINGS.font.value
+  }
+
   document.body.classList.toggle(`no-progress`, !settings.progress)
+  document.body.classList.toggle(`uppercase`, settings.uppercase)
+  document.documentElement.dataset.font = settings.font
+
+  for (let card of font_grid.children) {
+    let active = card.dataset.font === settings.font
+    card.classList.toggle(`active`, active)
+    card.setAttribute(`aria-checked`, active ? `true` : `false`)
+  }
 
   for (let el of settings_modal.querySelectorAll(`[data-setting]`)) {
     el.setAttribute(`aria-checked`, settings[el.dataset.setting] ? `true` : `false`)
@@ -783,6 +810,23 @@ function build_theme_grid() {
 
     bind_button(card, () => set_theme(theme.id))
     theme_grid.appendChild(card)
+  }
+}
+
+// Creates one card per font in the settings modal, each previewed in its own face
+function build_font_grid() {
+  for (let font of FONTS) {
+    let card = document.createElement(`button`)
+    card.className = `font-card`
+    card.dataset.font = font.id
+    card.setAttribute(`role`, `radio`)
+
+    card.innerHTML = `
+      <span class="font-sample" style="font-family:${font.family};font-weight:${font.weight}">Aa</span>
+      <span class="font-name">${font.name}</span>`
+
+    bind_button(card, () => set_setting(`font`, font.id))
+    font_grid.appendChild(card)
   }
 }
 
@@ -1092,10 +1136,19 @@ function api_set_theme(id) {
   set_theme(id)
 }
 
-// Changes a setting (loop, pace, progress, pause_on_blur) with validation
+// Changes a setting (loop, pace, progress, pause_on_blur, font, uppercase) with validation
 function api_set(name, value) {
   if (!(name in SETTINGS)) {
     throw new Error(`Unknown setting "${name}". Available: ` + Object.keys(SETTINGS).join(`, `))
+  }
+
+  if (name === `font`) {
+    if (!FONTS.some(f => f.id === value)) {
+      throw new Error(`Unknown font "${value}". Available: ` + FONTS.map(f => f.id).join(`, `))
+    }
+
+    set_setting(name, value)
+    return
   }
 
   if (name === `pace`) {
@@ -1132,7 +1185,9 @@ function api_help() {
     `obtext.get_script()                 Current playlist text`,
     `obtext.play() / stop() / restart()  Playback`,
     `obtext.set_theme(id) / themes()     ` + THEMES.map(t => t.id).join(`, `),
-    `obtext.set(name, value) / get(name) loop, pace (relaxed|normal|quick), progress, pause_on_blur`,
+    `obtext.fonts()                      Font ids for obtext.set("font", id)`,
+    `obtext.set(name, value) / get(name) loop, pace (relaxed|normal|quick), progress, pause_on_blur, uppercase,`,
+    `                                    font (` + FONTS.map(f => f.id).join(`|`) + `)`,
     `obtext.state()                      Playback state snapshot`,
     `obtext.on(event, fn)                "slide" | "end" | "state"; returns an unsubscribe function`,
     ``,
@@ -1152,6 +1207,7 @@ let api = Object.freeze({
   restart: restart_presentation,
   set_theme: api_set_theme,
   themes: () => THEMES.map(t => t.id),
+  fonts: () => FONTS.map(f => f.id),
   set: api_set,
   get: api_get,
   state: get_state,
@@ -1181,6 +1237,7 @@ window.addEventListener(`focus`, sync_pause)
 load_settings()
 create_particles()
 build_theme_grid()
+build_font_grid()
 bind_settings_controls()
 apply_settings()
 set_theme(storage_get(THEME_KEY, THEMES[0].id))

@@ -9,17 +9,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&family=Fraunces:wght@600;700&family=Syne:wght@700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&family=Fraunces:wght@600;700&family=Syne:wght@700;800&family=Bebas+Neue&display=swap"
         rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
     <script>
-        // Apply the saved theme before first paint to avoid a flash
+        // Apply the saved theme and font before first paint to avoid a flash
         try {
             document.documentElement.dataset.theme = localStorage.getItem(`obtext_theme`) || `neon`
+            document.documentElement.dataset.font = localStorage.getItem(`obtext_font`) || `outfit`
         }
         catch (err) {
             document.documentElement.dataset.theme = `neon`
+            document.documentElement.dataset.font = `outfit`
         }
     </script>
 </head>
@@ -172,6 +174,19 @@
         <div class="settings-section">
             <h2 class="settings-label">Theme <kbd>T</kbd></h2>
             <div class="theme-grid" id="theme_grid" role="radiogroup" aria-label="Theme"></div>
+        </div>
+
+        <div class="settings-section">
+            <h2 class="settings-label">Font</h2>
+            <div class="font-grid" id="font_grid" role="radiogroup" aria-label="Font"></div>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">All caps</span>
+                    <span class="setting-desc">Show slide text in uppercase (your script stays as typed)</span>
+                </div>
+                <button class="switch" role="switch" data-setting="uppercase" aria-label="All caps"></button>
+            </div>
         </div>
 
         <div class="settings-section">

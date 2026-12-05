@@ -2,7 +2,7 @@
    Themes
    Every visual of the stage is driven by these variables.
    Add a theme by adding a [data-theme="..."] block and an
-   entry in THEMES (base.js).
+   entry in THEMES (base.js). Fonts are separate (see Fonts).
    ========================================================= */
 
 :root,
@@ -10,11 +10,6 @@
     --bg: #050508;
     --text: #ffffff;
 
-    --font-display: 'Outfit', sans-serif;
-    --display-weight: 800;
-    --display-size: clamp(2.2rem, 4.6vw, 4.4rem);
-    --display-spacing: -0.02em;
-    --display-transform: none;
     --line-height: 1.25;
 
     --orb-1: #00ff88;
@@ -66,11 +61,6 @@
 
 [data-theme="sunset"] {
     --bg: #0f0218;
-    --font-display: 'Syne', sans-serif;
-    --display-weight: 800;
-    --display-spacing: -0.01em;
-    --display-transform: uppercase;
-    --display-size: clamp(2rem, 4.2vw, 4rem);
     --line-height: 1.15;
 
     --orb-1: #ff6b35;
@@ -113,9 +103,6 @@
 
 [data-theme="aurora"] {
     --bg: #030712;
-    --font-display: 'Outfit', sans-serif;
-    --display-weight: 300;
-    --display-spacing: 0.005em;
     --line-height: 1.3;
 
     --orb-1: #2dd4bf;
@@ -163,10 +150,6 @@
 [data-theme="terminal"] {
     --bg: #010702;
     --text: #a8ffbf;
-    --font-display: 'JetBrains Mono', ui-monospace, monospace;
-    --display-weight: 500;
-    --display-spacing: 0;
-    --display-size: clamp(1.8rem, 3.6vw, 3.4rem);
     --line-height: 1.4;
 
     --orb-1: #00ff66;
@@ -216,9 +199,6 @@
 [data-theme="paper"] {
     --bg: #f3ede2;
     --text: #1f1a14;
-    --font-display: 'Fraunces', Georgia, serif;
-    --display-weight: 700;
-    --display-spacing: -0.015em;
     --line-height: 1.2;
 
     --orb-1: #f5b88c;
@@ -268,9 +248,6 @@
 [data-theme="mono"] {
     --bg: #000000;
     --text: #f5f5f5;
-    --font-display: 'Space Grotesk', sans-serif;
-    --display-weight: 700;
-    --display-spacing: -0.03em;
     --line-height: 1.15;
 
     --orb-opacity: 0;
@@ -310,6 +287,63 @@
     --out-blur: 0px;
     --out-dur: 0.3s;
     --out-ease: cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+/* =========================================================
+   Fonts
+   Picked independently of the theme. Each font carries the
+   weight / spacing / size that suit it. Add one with a
+   [data-font="..."] block and an entry in FONTS (base.js).
+   ========================================================= */
+
+:root,
+[data-font="outfit"] {
+    --font-display: 'Outfit', sans-serif;
+    --display-weight: 800;
+    --display-spacing: -0.02em;
+    --display-size: clamp(2.2rem, 4.6vw, 4.4rem);
+}
+
+[data-font="outfit-light"] {
+    --font-display: 'Outfit', sans-serif;
+    --display-weight: 300;
+    --display-spacing: 0.005em;
+    --display-size: clamp(2.2rem, 4.6vw, 4.4rem);
+}
+
+[data-font="grotesk"] {
+    --font-display: 'Space Grotesk', sans-serif;
+    --display-weight: 700;
+    --display-spacing: -0.03em;
+    --display-size: clamp(2.2rem, 4.6vw, 4.4rem);
+}
+
+[data-font="syne"] {
+    --font-display: 'Syne', sans-serif;
+    --display-weight: 800;
+    --display-spacing: -0.01em;
+    --display-size: clamp(2rem, 4.2vw, 4rem);
+}
+
+[data-font="bebas"] {
+    --font-display: 'Bebas Neue', 'Outfit', sans-serif;
+    --display-weight: 400;
+    --display-spacing: 0.02em;
+    --display-size: clamp(2.8rem, 6vw, 5.6rem);
+}
+
+[data-font="serif"] {
+    --font-display: 'Fraunces', Georgia, serif;
+    --display-weight: 700;
+    --display-spacing: -0.015em;
+    --display-size: clamp(2.2rem, 4.6vw, 4.4rem);
+}
+
+[data-font="mono"] {
+    --font-display: 'JetBrains Mono', ui-monospace, monospace;
+    --display-weight: 500;
+    --display-spacing: 0;
+    --display-size: clamp(1.8rem, 3.6vw, 3.4rem);
 }
 
 /* Fixed colours used by the dock / editor (not themed) */
@@ -524,7 +558,6 @@ body {
     font-weight: var(--display-weight);
     line-height: var(--line-height);
     letter-spacing: var(--display-spacing);
-    text-transform: var(--display-transform);
     min-height: 200px;
     display: flex;
     flex-direction: column;
@@ -1572,6 +1605,64 @@ body.intro .dock-edit {
     color: rgba(255, 255, 255, 0.45);
 }
 
+/* "All caps" setting */
+body.uppercase .text-container {
+    text-transform: uppercase;
+}
+
+/* Font cards: each previews itself */
+.font-grid {
+    margin-bottom: 2px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+}
+
+.font-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px 8px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.025);
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+    outline: none;
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.font-card:hover,
+.font-card:focus-visible {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.font-card:active {
+    transform: scale(0.97);
+}
+
+.font-card.active {
+    border-color: rgba(0, 229, 255, 0.55);
+    background: rgba(0, 229, 255, 0.06);
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25), 0 0 24px rgba(0, 229, 255, 0.1);
+}
+
+.font-sample {
+    font-size: 24px;
+    line-height: 1.1;
+    color: #ffffff;
+}
+
+.font-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.55);
+    white-space: nowrap;
+}
+
 /* Setting rows */
 .setting-row {
     display: flex;
@@ -1736,6 +1827,10 @@ body.no-progress .progress-wrap {
 @media (max-width: 640px) {
     .theme-grid {
         grid-template-columns: repeat(2, 1fr);
+    }
+
+    .font-grid {
+        grid-template-columns: repeat(4, 1fr);
     }
 
     .setting-row {

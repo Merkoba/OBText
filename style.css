@@ -736,8 +736,9 @@ body.is-running:not(.mouse-active) {
     right: 18px;
     z-index: 100;
     display: flex;
-    align-items: center;
-    gap: 2px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
     padding: 5px;
     border-radius: 14px;
     background: rgba(12, 12, 20, 0.35);
@@ -811,7 +812,6 @@ body.intro .dock-btn:nth-of-type(3) { animation-delay: 0.16s; }
 body.intro .dock-btn:nth-of-type(4) { animation-delay: 0.24s; }
 body.intro .dock-btn:nth-of-type(5) { animation-delay: 0.32s; }
 body.intro .dock-btn:nth-of-type(6) { animation-delay: 0.40s; }
-body.intro .dock-btn:nth-of-type(7) { animation-delay: 0.48s; }
 
 @keyframes dock-ping {
     0% {
@@ -839,7 +839,7 @@ body.intro .dock-btn:nth-of-type(7) { animation-delay: 0.48s; }
 
 .dock-hint {
     position: fixed;
-    top: 72px;
+    top: 112px;
     right: 26px;
     z-index: 100;
     display: flex;
@@ -958,8 +958,74 @@ body.intro .dock-hint {
     pointer-events: none;
 }
 
-.dock-btn-editor {
-    --accent: #b98bff;
+.dock-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* Full-width "Edit slides" row: the main action, so it's big and labelled */
+.dock-edit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid rgba(185, 139, 255, 0.22);
+    border-radius: 10px;
+    background: rgba(185, 139, 255, 0.08);
+    color: rgba(255, 255, 255, 0.82);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    outline: none;
+    transition:
+        color 0.25s ease,
+        background 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease,
+        transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dock-edit svg {
+    width: 16px;
+    height: 16px;
+    color: #b98bff;
+    transition: filter 0.25s ease;
+}
+
+.dock-edit kbd {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.dock-edit:hover,
+.dock-edit:focus-visible {
+    color: #ffffff;
+    background: rgba(185, 139, 255, 0.18);
+    border-color: rgba(185, 139, 255, 0.45);
+    box-shadow: 0 0 22px rgba(185, 139, 255, 0.2);
+}
+
+.dock-edit:hover svg {
+    filter: drop-shadow(0 0 6px #b98bff);
+}
+
+.dock-edit:active {
+    transform: scale(0.97);
+}
+
+body.intro .dock-edit {
+    animation: dock-btn-wake 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
 }
 
 .dock-btn-start {

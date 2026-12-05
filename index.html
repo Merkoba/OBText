@@ -45,16 +45,71 @@
 
     <!-- Subtle control dock -->
     <nav class="dock" id="dock" aria-label="Presentation controls">
-        <button class="dock-btn dock-btn-info" id="btn_info" title="About (I)" aria-label="About OBText">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 11v5.5" />
-                <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
-            </svg>
-        </button>
+        <div class="dock-row">
+            <button class="dock-btn dock-btn-info" id="btn_info" title="About (I)" aria-label="About OBText">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 11v5.5" />
+                    <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
+                </svg>
+            </button>
 
-        <button class="dock-btn dock-btn-editor" id="btn_editor" title="Edit slides (E)" aria-label="Edit slides">
+            <span class="dock-sep"></span>
+
+            <button class="dock-btn dock-btn-start" id="btn_start" title="Start (Space)" aria-label="Start">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+                </svg>
+            </button>
+
+            <button class="dock-btn dock-btn-stop" id="btn_stop" title="Stop (Space)" aria-label="Stop">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                </svg>
+            </button>
+
+            <button class="dock-btn dock-btn-restart" id="btn_restart" title="Restart (R)" aria-label="Restart">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7" />
+                    <path d="M3 4v5h5" />
+                </svg>
+            </button>
+
+            <button class="dock-btn dock-btn-loop" id="btn_loop" title="Loop: off (L)" aria-label="Loop"
+                aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M17 2l3 3-3 3" />
+                    <path d="M4 11V9a4 4 0 0 1 4-4h12" />
+                    <path d="M7 22l-3-3 3-3" />
+                    <path d="M20 13v2a4 4 0 0 1-4 4H4" />
+                </svg>
+            </button>
+
+            <span class="dock-sep"></span>
+
+            <button class="dock-btn dock-btn-theme" id="btn_theme" title="Theme (T)" aria-label="Theme"
+                aria-haspopup="true" aria-expanded="false" aria-controls="theme_menu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.7-9-7.7z" />
+                    <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" />
+                    <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" />
+                    <circle cx="15.5" cy="8" r="1.1" fill="currentColor" />
+                </svg>
+            </button>
+
+            <span class="dock-sep"></span>
+
+            <span class="dock-status" id="dock_status" data-state="idle">
+                <i class="dock-dot"></i>
+                <span id="slide_counter">– / 0</span>
+            </span>
+        </div>
+
+        <button class="dock-edit" id="btn_editor" title="Edit slides (E)" aria-label="Edit slides">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                 stroke-linejoin="round">
                 <path d="M4 6h16" />
@@ -62,60 +117,9 @@
                 <path d="M4 18h7" />
                 <path d="M17 15l3 3-3 3" />
             </svg>
+            <span>Edit slides</span>
+            <kbd>E</kbd>
         </button>
-
-        <span class="dock-sep"></span>
-
-        <button class="dock-btn dock-btn-start" id="btn_start" title="Start (Space)" aria-label="Start">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
-            </svg>
-        </button>
-
-        <button class="dock-btn dock-btn-stop" id="btn_stop" title="Stop (Space)" aria-label="Stop">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6" y="6" width="12" height="12" rx="2.5" />
-            </svg>
-        </button>
-
-        <button class="dock-btn dock-btn-restart" id="btn_restart" title="Restart (R)" aria-label="Restart">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M3 12a9 9 0 1 0 3-6.7" />
-                <path d="M3 4v5h5" />
-            </svg>
-        </button>
-
-        <button class="dock-btn dock-btn-loop" id="btn_loop" title="Loop: off (L)" aria-label="Loop"
-            aria-pressed="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M17 2l3 3-3 3" />
-                <path d="M4 11V9a4 4 0 0 1 4-4h12" />
-                <path d="M7 22l-3-3 3-3" />
-                <path d="M20 13v2a4 4 0 0 1-4 4H4" />
-            </svg>
-        </button>
-
-        <span class="dock-sep"></span>
-
-        <button class="dock-btn dock-btn-theme" id="btn_theme" title="Theme (T)" aria-label="Theme"
-            aria-haspopup="true" aria-expanded="false" aria-controls="theme_menu">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.7-9-7.7z" />
-                <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" />
-                <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" />
-                <circle cx="15.5" cy="8" r="1.1" fill="currentColor" />
-            </svg>
-        </button>
-
-        <span class="dock-sep"></span>
-
-        <span class="dock-status" id="dock_status" data-state="idle">
-            <i class="dock-dot"></i>
-            <span id="slide_counter">– / 0</span>
-        </span>
 
         <div class="theme-menu" id="theme_menu" role="menu" aria-label="Themes"></div>
     </nav>

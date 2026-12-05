@@ -45,6 +45,15 @@
 
     <!-- Subtle control dock -->
     <nav class="dock" id="dock" aria-label="Presentation controls">
+        <button class="dock-btn dock-btn-info" id="btn_info" title="About (I)" aria-label="About OBText">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5.5" />
+                <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
+            </svg>
+        </button>
+
         <button class="dock-btn dock-btn-editor" id="btn_editor" title="Edit slides (E)" aria-label="Edit slides">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                 stroke-linejoin="round">
@@ -121,7 +130,7 @@
             <path d="M13 8l5-3 2 5" />
         </svg>
         <span class="dock-hint-text">Controls are up here</span>
-        <span class="dock-hint-keys"><kbd>Space</kbd> start · <kbd>E</kbd> edit · <kbd>L</kbd> loop · <kbd>T</kbd> theme</span>
+        <span class="dock-hint-keys"><kbd>Space</kbd> start · <kbd>E</kbd> edit · <kbd>L</kbd> loop · <kbd>T</kbd> theme · <kbd>I</kbd> info</span>
     </div>
 
     <!-- Slide editor -->
@@ -157,13 +166,65 @@
                 <span>Highlight <code class="c-cyan">*cyan*</code> <code class="c-pink">_pink_</code> <code
                         class="c-green">~green~</code></span>
                 <span class="hint-dot"></span>
-                <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to apply</span>
+                <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to apply &amp; play</span>
             </div>
 
             <button class="btn-apply" id="btn_apply">
-                <span class="btn-apply-label">Apply</span>
+                <span class="btn-apply-label">Apply &amp; Play</span>
             </button>
         </footer>
+    </section>
+
+    <!-- About / info -->
+    <section class="info-modal" id="info_modal" role="dialog" aria-modal="true" aria-hidden="true"
+        aria-labelledby="info_title">
+        <header class="info-head">
+            <div class="editor-titles">
+                <span class="editor-kicker">About</span>
+                <h1 class="info-title" id="info_title">OBText</h1>
+            </div>
+
+            <button class="editor-close" id="btn_info_close" title="Close (Esc)" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </header>
+
+        <p class="info-lead">
+            Animated text slides that you write in plain text and play on screen. Use it when recording
+            <strong>YouTube videos</strong>, <strong>product demos</strong> and <strong>tutorials</strong>, as a
+            Browser Source in <strong>OBS</strong>, or anywhere you want clean animated text that you set up yourself.
+        </p>
+
+        <ol class="info-steps">
+            <li>
+                <span class="info-step-num">1</span>
+                <div><b>Write</b> your slides in the editor. Put <code>---</code> between slides and highlight words
+                    with <code class="c-cyan">*this*</code> <code class="c-pink">_this_</code>
+                    <code class="c-green">~this~</code>.</div>
+            </li>
+            <li>
+                <span class="info-step-num">2</span>
+                <div><b>Style</b> it: pick a theme, and turn on loop if you want it to repeat.</div>
+            </li>
+            <li>
+                <span class="info-step-num">3</span>
+                <div><b>Play</b> and record. The controls and cursor hide while it runs, so the capture stays clean.
+                </div>
+            </li>
+        </ol>
+
+        <div class="info-keys">
+            <span><kbd>Space</kbd> play / stop</span>
+            <span><kbd>R</kbd> restart</span>
+            <span><kbd>E</kbd> editor</span>
+            <span><kbd>L</kbd> loop</span>
+            <span><kbd>T</kbd> theme</span>
+            <span><kbd>I</kbd> this info</span>
+        </div>
+
+        <footer class="info-foot">Free software · GPLv3</footer>
     </section>
 
     <script src="base.js"></script>

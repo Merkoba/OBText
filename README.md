@@ -105,12 +105,13 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
+| **About** | ℹ️ | <kbd>I</kbd> | Shows what OBText is and how to use it |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Restart** | 🔄 | <kbd>R</kbd> | Restarts presentation from slide 1 |
 | **Loop** | 🔁 | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (remembered between sessions) |
 | **Theme** | 🎨 | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> | Opens the theme picker; the shortcut cycles themes forward / back (remembered between sessions) |
-| **Apply Changes** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Applies textarea script without auto-starting |
+| **Apply & Play** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Saves the script, closes the editor and plays it from slide 1 |
 | **Close Editor** | ✕ | <kbd>Esc</kbd> | Closes the slide editor |
 
 ### Ghost Dock & Mouse Auto-Hide

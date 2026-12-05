@@ -1,6 +1,10 @@
+// ---------- Config ----------
+
 let STORAGE_KEY = `obtext_script`
 let LOOP_KEY = `obtext_loop`
 let THEME_KEY = `obtext_theme`
+let SLIDE_IN_DELAY = 60
+let INTRO_DURATION = 5000
 
 // Visuals live in style.css under [data-theme="id"]; swatch is only for the menu preview
 let THEMES = [
@@ -23,6 +27,7 @@ let HIGHLIGHT_CLASSES = {
   "~": `highlight-green`
 }
 
+// A marker pair (*x*, _x_, ~x~) not glued to word chars, so snake_case and a*b stay plain
 let MARKUP_REGEX = /(?<![\w*_~])([*_~])(?!\s)(.+?)(?<!\s)\1(?![\w*_~])/g
 
 // Smart timing knobs (ms)
@@ -35,11 +40,16 @@ let TIMING = {
   reveal_tail: 650
 }
 
+// ---------- Elements ----------
+
 let text_target = document.getElementById(`text_target`)
 let progress_bar = document.getElementById(`progress_bar`)
 let stage = document.getElementById(`stage`)
 let particles_container = document.getElementById(`particles`)
-
+let dock = document.getElementById(`dock`)
+let dock_status = document.getElementById(`dock_status`)
+let slide_counter = document.getElementById(`slide_counter`)
+let btn_info = document.getElementById(`btn_info`)
 let btn_editor = document.getElementById(`btn_editor`)
 let btn_start = document.getElementById(`btn_start`)
 let btn_stop = document.getElementById(`btn_stop`)
@@ -47,11 +57,7 @@ let btn_restart = document.getElementById(`btn_restart`)
 let btn_loop = document.getElementById(`btn_loop`)
 let btn_theme = document.getElementById(`btn_theme`)
 let theme_menu = document.getElementById(`theme_menu`)
-let dock = document.getElementById(`dock`)
 let toast = document.getElementById(`toast`)
-let dock_status = document.getElementById(`dock_status`)
-let slide_counter = document.getElementById(`slide_counter`)
-
 let editor = document.getElementById(`editor`)
 let editor_backdrop = document.getElementById(`editor_backdrop`)
 let editor_input = document.getElementById(`editor_input`)
@@ -59,6 +65,10 @@ let editor_count = document.getElementById(`editor_count`)
 let editor_time = document.getElementById(`editor_time`)
 let btn_apply = document.getElementById(`btn_apply`)
 let btn_editor_close = document.getElementById(`btn_editor_close`)
+let info_modal = document.getElementById(`info_modal`)
+let btn_info_close = document.getElementById(`btn_info_close`)
+
+// ---------- State ----------
 
 let slides = []
 let active_timeouts = []
@@ -68,17 +78,22 @@ let is_running = false
 let is_done = false
 let loop_enabled = false
 let phase_counter = 0
+let current_theme = THEMES[0].id
 let mouse_timer = null
 let editor_focus_timer = null
-let apply_timer = null
+let info_focus_timer = null
 let toast_timer = null
-let current_theme = THEMES[0].id
+let intro_timer = null
+let intro_ended = false
 
 // Split into user-perceived characters so emoji / combined glyphs aren't torn apart
 let grapheme_segmenter = (typeof Intl !== `undefined` && Intl.Segmenter)
   ? new Intl.Segmenter(undefined, { granularity: `grapheme` })
   : null
 
+// ---------- Utils ----------
+
+// Splits text into visible characters (graphemes when supported)
 function split_chars(text) {
   if (grapheme_segmenter) {
     return Array.from(grapheme_segmenter.segment(text), s => s.segment)
@@ -87,36 +102,56 @@ function split_chars(text) {
   return Array.from(text)
 }
 
+// Cancels every pending animation / slide timer
 function clear_all_timeouts() {
-  for (let i = 0; i < active_timeouts.length; i++) {
-    clearTimeout(active_timeouts[i])
+  for (let id of active_timeouts) {
+    clearTimeout(id)
   }
 
   active_timeouts = []
 }
 
+// setTimeout that is tracked so clear_all_timeouts can cancel it
 function add_timeout(fn, delay) {
   let id = setTimeout(fn, delay)
   active_timeouts.push(id)
   return id
 }
 
+// Reads a localStorage value, falling back when storage is unavailable (e.g. file://)
+function storage_get(key, fallback) {
+  try {
+    let value = localStorage.getItem(key)
+    return (value === null) ? fallback : value
+  }
+  catch (err) {
+    return fallback
+  }
+}
+
+// Writes a localStorage value, silently ignoring unavailable storage
+function storage_set(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  }
+  catch (err) {
+    // Storage may be blocked; settings just won't persist
+  }
+}
+
+// Fills the background with floating particles
 function create_particles() {
   let count = 25
 
   for (let i = 0; i < count; i++) {
     let p = document.createElement(`div`)
-    p.className = `particle`
     let size = Math.random() * 4 + 2
-    let left = Math.random() * 100
-    let delay = Math.random() * 6
-    let duration = Math.random() * 4 + 4
-
+    p.className = `particle`
     p.style.width = size + `px`
     p.style.height = size + `px`
-    p.style.left = left + `vw`
-    p.style.animationDelay = delay + `s`
-    p.style.animationDuration = duration + `s`
+    p.style.left = (Math.random() * 100) + `vw`
+    p.style.animationDelay = (Math.random() * 6) + `s`
+    p.style.animationDuration = (Math.random() * 4 + 4) + `s`
 
     // Glow colours come from the theme (--particle-a / --particle-b)
     if ((i % 2) === 1) {
@@ -134,11 +169,11 @@ function create_particles() {
 function parse_line(line) {
   let words = []
   let break_next = true
+  let last = 0
 
+  // Adds text to the word list, starting a new word after any whitespace
   function push_segment(text, cls) {
-    let tokens = text.split(/(\s+)/)
-
-    for (let tok of tokens) {
+    for (let tok of text.split(/(\s+)/)) {
       if (!tok) {
         continue
       }
@@ -159,8 +194,6 @@ function parse_line(line) {
     }
   }
 
-  let last = 0
-
   for (let m of line.matchAll(MARKUP_REGEX)) {
     push_segment(line.slice(last, m.index), null)
     push_segment(m[2], HIGHLIGHT_CLASSES[m[1]])
@@ -171,14 +204,17 @@ function parse_line(line) {
   return words
 }
 
+// Delay between characters appearing; shrinks for long slides so the reveal stays ~1.5s max
 function get_in_stagger(char_count) {
   return Math.min(22, 1500 / Math.max(char_count, 1))
 }
 
+// Delay between characters leaving; capped so the exit stays ~0.7s max
 function get_out_stagger(char_count) {
   return Math.min(12, 700 / Math.max(char_count, 1))
 }
 
+// How long a slide stays on screen, based on reveal time plus reading time
 function compute_duration(lines) {
   let word_count = 0
   let char_count = 0
@@ -195,41 +231,42 @@ function compute_duration(lines) {
 
   let reveal = (char_count * get_in_stagger(char_count)) + TIMING.reveal_tail
   let read = TIMING.base_read + (word_count * TIMING.per_word) + ((lines.length - 1) * TIMING.per_extra_line)
-  let total = reveal + read
-
-  return Math.round(Math.min(TIMING.max, Math.max(TIMING.min, total)))
+  return Math.round(Math.min(TIMING.max, Math.max(TIMING.min, reveal + read)))
 }
 
+// Turns the raw script into slides, split on lines made of 3+ dashes
 function parse_script(raw) {
   let chunks = raw.replace(/\r\n?/g, `\n`).split(/^[ \t]*-{3,}[ \t]*$/m)
   let result = []
 
   for (let chunk of chunks) {
-    let raw_lines = chunk.split(`\n`).map(l => l.trim()).filter(Boolean)
+    let lines = chunk.split(`\n`)
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map(parse_line)
+      .filter(l => l.length)
 
-    if (!raw_lines.length) {
-      continue
+    if (lines.length) {
+      result.push({ lines, duration: compute_duration(lines) })
     }
-
-    let lines = raw_lines.map(parse_line).filter(l => l.length)
-
-    if (!lines.length) {
-      continue
-    }
-
-    result.push({ lines, duration: compute_duration(lines) })
   }
 
   return result
 }
 
+// Replaces the current slide script
+function load_script(raw) {
+  slides = parse_script(raw)
+}
+
 // ---------- Rendering / animation ----------
 
-function build_slide_dom(slide_obj) {
-  text_target.innerHTML = ``
+// Renders a slide as line > word > part > char spans and returns the char spans
+function build_slide_dom(slide) {
   let char_elements = []
+  text_target.innerHTML = ``
 
-  for (let line of slide_obj.lines) {
+  for (let line of slide.lines) {
     let line_div = document.createElement(`div`)
     line_div.className = `line`
 
@@ -239,23 +276,22 @@ function build_slide_dom(slide_obj) {
 
       for (let part of word) {
         let part_span = document.createElement(`span`)
+        let part_chars = split_chars(part.text)
         part_span.className = `part`
 
         if (part.cls) {
           part_span.classList.add(part.cls)
         }
 
-        let part_chars = split_chars(part.text)
-
-        for (let ci = 0; ci < part_chars.length; ci++) {
+        for (let i = 0; i < part_chars.length; i++) {
           let char_span = document.createElement(`span`)
           char_span.className = `char`
-          char_span.textContent = part_chars[ci]
+          char_span.textContent = part_chars[i]
 
           // Lets each char show its slice of one gradient spanning the whole highlight
           if (part.cls) {
             char_span.style.setProperty(`--hl-n`, part_chars.length)
-            char_span.style.setProperty(`--hl-i`, ci)
+            char_span.style.setProperty(`--hl-i`, i)
             char_span.style.setProperty(`--hl-d`, Math.max(part_chars.length - 1, 1))
           }
 
@@ -275,6 +311,7 @@ function build_slide_dom(slide_obj) {
   return char_elements
 }
 
+// Reveals chars one after another
 function animate_in(chars) {
   let step = get_in_stagger(chars.length)
 
@@ -285,6 +322,7 @@ function animate_in(chars) {
   }
 }
 
+// Hides chars one after another, then calls back once the last exit transition ends
 function animate_out(chars, callback) {
   let step = get_out_stagger(chars.length)
 
@@ -295,19 +333,22 @@ function animate_out(chars, callback) {
     }, i * step)
   }
 
-  let total_exit_time = (chars.length * step) + 450
-  add_timeout(callback, total_exit_time)
+  add_timeout(callback, (chars.length * step) + 450)
 }
 
+// Fills the progress bar over `duration` ms
 function run_progress(duration) {
   progress_bar.style.transition = `none`
   progress_bar.style.width = `0%`
+
   // Force a reflow so the reset applies before the new transition starts
   void progress_bar.offsetWidth
+
   progress_bar.style.transition = `width ` + Math.max(0, duration) + `ms linear`
   progress_bar.style.width = `100%`
 }
 
+// Smoothly empties the progress bar
 function reset_progress() {
   progress_bar.style.transition = `width 0.5s cubic-bezier(0.16, 1, 0.3, 1)`
   progress_bar.style.width = `0%`
@@ -330,9 +371,8 @@ function clear_stage(callback) {
   })
 }
 
-let SLIDE_IN_DELAY = 60
-
-// Decided when the slide ends (not when it starts) so toggling loop mid-slide takes effect
+// Index of the slide after `index`, or -1 when playback should end.
+// Decided when the slide ends (not when it starts) so toggling loop mid-slide takes effect.
 function get_next_index(index) {
   if (index < slides.length - 1) {
     return index + 1
@@ -341,15 +381,17 @@ function get_next_index(index) {
   return loop_enabled ? 0 : -1
 }
 
+// Shows a slide, then schedules its exit and the next slide (or the end of playback)
 function show_slide(index) {
   let slide = slides[index]
+  let chars = build_slide_dom(slide)
   current_index = index
+  current_chars = chars
+
   // Alternate accents across the whole run so looping keeps alternating
   stage.classList.toggle(`phase-2`, (phase_counter % 2) === 1)
   phase_counter += 1
 
-  let chars = build_slide_dom(slide)
-  current_chars = chars
   update_ui()
 
   add_timeout(() => {
@@ -373,8 +415,9 @@ function show_slide(index) {
   }, slide.duration)
 }
 
-// ---------- Controls ----------
+// ---------- Playback controls ----------
 
+// Starts playback from slide 1 (opens the editor if there is nothing to play)
 function start_presentation() {
   if (is_running) {
     return
@@ -400,6 +443,7 @@ function start_presentation() {
   })
 }
 
+// Stops playback and clears the stage
 function stop_presentation() {
   clear_all_timeouts()
   is_running = false
@@ -414,11 +458,13 @@ function stop_presentation() {
   })
 }
 
+// Starts again from slide 1, even while running
 function restart_presentation() {
   is_running = false
   start_presentation()
 }
 
+// Space bar behaviour: start when idle, stop when running
 function toggle_presentation() {
   if (is_running) {
     stop_presentation()
@@ -428,41 +474,58 @@ function toggle_presentation() {
   }
 }
 
+// Sets loop mode and remembers it
 function set_loop(enabled) {
   loop_enabled = enabled
-
-  try {
-    localStorage.setItem(LOOP_KEY, enabled ? `1` : `0`)
-  }
-  catch (err) {
-    // ignore
-  }
-
+  storage_set(LOOP_KEY, enabled ? `1` : `0`)
   update_ui()
 }
 
+// Flips loop mode and announces the new state
 function toggle_loop() {
   set_loop(!loop_enabled)
   show_toast(loop_enabled ? `Loop on` : `Loop off`)
 }
 
+// Syncs the dock (status, counter, button states) with the playback state
+function update_ui() {
+  let state = is_running ? `running` : (is_done ? `done` : `idle`)
+  let shown = (current_index >= 0) ? (current_index + 1) : `–`
+  dock_status.dataset.state = state
+  document.body.classList.toggle(`is-running`, is_running)
+  slide_counter.textContent = shown + ` / ` + slides.length
+  btn_start.disabled = is_running || !slides.length
+  btn_stop.disabled = !is_running && !current_chars.length
+  btn_restart.disabled = !slides.length
+  btn_loop.classList.toggle(`is-on`, loop_enabled)
+  btn_loop.setAttribute(`aria-pressed`, loop_enabled ? `true` : `false`)
+  btn_loop.title = (loop_enabled ? `Loop: on` : `Loop: off`) + ` (L)`
+}
+
+// Briefly shows a small message at the bottom of the screen
+function show_toast(text) {
+  toast.textContent = text
+  toast.classList.add(`show`)
+  clearTimeout(toast_timer)
+
+  toast_timer = setTimeout(() => {
+    toast.classList.remove(`show`)
+  }, 1400)
+}
+
 // ---------- Themes ----------
 
+// Looks up a theme by id, defaulting to the first one
 function get_theme(id) {
   return THEMES.find(t => t.id === id) || THEMES[0]
 }
 
+// Applies a theme, remembers it and marks it in the menu
 function set_theme(id) {
   let theme = get_theme(id)
   current_theme = theme.id
   document.documentElement.dataset.theme = theme.id
-
-  try {
-    localStorage.setItem(THEME_KEY, theme.id)
-  }
-  catch (err) {
-    // ignore
-  }
+  storage_set(THEME_KEY, theme.id)
 
   for (let opt of theme_menu.children) {
     let active = opt.dataset.theme === theme.id
@@ -471,6 +534,7 @@ function set_theme(id) {
   }
 }
 
+// Moves to the next (dir = 1) or previous (dir = -1) theme
 function cycle_theme(dir) {
   let i = THEMES.findIndex(t => t.id === current_theme)
   let next = THEMES[(i + dir + THEMES.length) % THEMES.length]
@@ -478,14 +542,15 @@ function cycle_theme(dir) {
   show_toast(`Theme: ` + next.name)
 }
 
+// Creates one menu entry per theme, with a small colour preview
 function build_theme_menu() {
   for (let theme of THEMES) {
     let opt = document.createElement(`button`)
+    let [bg, a, b, c] = theme.swatch
     opt.className = `theme-option`
     opt.dataset.theme = theme.id
     opt.setAttribute(`role`, `menuitemradio`)
 
-    let [bg, a, b, c] = theme.swatch
     opt.innerHTML = `
       <span class="theme-swatch" style="background:${bg}">
         <i style="background:${a}"></i><i style="background:${b}"></i><i style="background:${c}"></i>
@@ -506,16 +571,19 @@ function build_theme_menu() {
   }
 }
 
+// Whether the theme dropdown is showing
 function is_theme_menu_open() {
   return dock.classList.contains(`menu-open`)
 }
 
+// Shows the theme dropdown under the dock
 function open_theme_menu() {
   end_intro()
   dock.classList.add(`menu-open`)
   btn_theme.setAttribute(`aria-expanded`, `true`)
 }
 
+// Hides the theme dropdown
 function close_theme_menu() {
   dock.classList.remove(`menu-open`)
   btn_theme.setAttribute(`aria-expanded`, `false`)
@@ -525,6 +593,7 @@ function close_theme_menu() {
   }
 }
 
+// Opens or closes the theme dropdown
 function toggle_theme_menu() {
   if (is_theme_menu_open()) {
     close_theme_menu()
@@ -534,73 +603,31 @@ function toggle_theme_menu() {
   }
 }
 
-function get_saved_theme() {
-  try {
-    return localStorage.getItem(THEME_KEY) || THEMES[0].id
-  }
-  catch (err) {
-    return THEMES[0].id
-  }
+// ---------- Modals (editor + info) ----------
+
+// Shared backdrop: visible while any modal is open
+function sync_backdrop() {
+  editor_backdrop.classList.toggle(`open`, is_editor_open() || is_info_open())
 }
 
-function show_toast(text) {
-  toast.textContent = text
-  toast.classList.add(`show`)
-  clearTimeout(toast_timer)
-
-  toast_timer = setTimeout(() => {
-    toast.classList.remove(`show`)
-  }, 1400)
-}
-
-function update_ui() {
-  let state = is_running ? `running` : (is_done ? `done` : `idle`)
-  dock_status.dataset.state = state
-  document.body.classList.toggle(`is-running`, is_running)
-
-  let shown = (current_index >= 0) ? (current_index + 1) : `–`
-  slide_counter.textContent = shown + ` / ` + slides.length
-
-  btn_start.disabled = is_running || !slides.length
-  btn_stop.disabled = !is_running && !current_chars.length
-  btn_restart.disabled = !slides.length
-
-  btn_loop.classList.toggle(`is-on`, loop_enabled)
-  btn_loop.setAttribute(`aria-pressed`, loop_enabled ? `true` : `false`)
-  btn_loop.title = (loop_enabled ? `Loop: on` : `Loop: off`) + ` (L)`
-}
-
-// ---------- Editor ----------
-
-function format_seconds(ms) {
-  let s = Math.round(ms / 1000)
-  return (s < 60) ? (`~` + s + `s`) : (`~` + Math.floor(s / 60) + `m ` + (s % 60) + `s`)
-}
-
-function update_editor_meta() {
-  let parsed = parse_script(editor_input.value)
-  let total = parsed.reduce((acc, s) => acc + s.duration, 0)
-  editor_count.textContent = parsed.length + (parsed.length === 1 ? ` slide` : ` slides`)
-  editor_time.textContent = format_seconds(total) + (loop_enabled ? ` ↻` : ``)
-}
-
+// Whether the slide editor is showing
 function is_editor_open() {
   return editor.classList.contains(`open`)
 }
 
+// Shows or hides the editor; `inert` keeps the hidden one out of the tab order
 function set_editor_open(open) {
   editor.classList.toggle(`open`, open)
-  editor_backdrop.classList.toggle(`open`, open)
   editor.setAttribute(`aria-hidden`, open ? `false` : `true`)
-  // Keep the hidden editor out of the tab order / focus
   editor.inert = !open
+  sync_backdrop()
 }
 
+// Opens the editor and focuses the textarea once it has slid in
 function open_editor() {
   end_intro()
   close_theme_menu()
-  clearTimeout(apply_timer)
-  reset_apply_button()
+  close_info()
   set_editor_open(true)
   update_editor_meta()
   clearTimeout(editor_focus_timer)
@@ -612,10 +639,9 @@ function open_editor() {
   }, 250)
 }
 
+// Closes the editor without applying changes
 function close_editor() {
   clearTimeout(editor_focus_timer)
-  clearTimeout(apply_timer)
-  reset_apply_button()
   set_editor_open(false)
 
   if (editor.contains(document.activeElement)) {
@@ -623,11 +649,7 @@ function close_editor() {
   }
 }
 
-function reset_apply_button() {
-  btn_apply.classList.remove(`applied`)
-  btn_apply.querySelector(`.btn-apply-label`).textContent = `Apply`
-}
-
+// Opens or closes the editor
 function toggle_editor() {
   if (is_editor_open()) {
     close_editor()
@@ -637,58 +659,118 @@ function toggle_editor() {
   }
 }
 
-function load_script(raw) {
-  slides = parse_script(raw)
+// Formats a duration as "~42s" or "~1m 5s"
+function format_seconds(ms) {
+  let s = Math.round(ms / 1000)
+  return (s < 60) ? (`~` + s + `s`) : (`~` + Math.floor(s / 60) + `m ` + (s % 60) + `s`)
 }
 
+// Updates the slide count and total runtime pills in the editor header
+function update_editor_meta() {
+  let parsed = parse_script(editor_input.value)
+  let total = parsed.reduce((acc, s) => acc + s.duration, 0)
+  editor_count.textContent = parsed.length + (parsed.length === 1 ? ` slide` : ` slides`)
+  editor_time.textContent = format_seconds(total) + (loop_enabled ? ` ↻` : ``)
+}
+
+// Saves the script, closes the editor and plays it from the top
 function apply_script() {
   let raw = editor_input.value
-
-  try {
-    localStorage.setItem(STORAGE_KEY, raw)
-  }
-  catch (err) {
-    // storage may be unavailable (e.g. file:// in some browsers)
-  }
-
+  storage_set(STORAGE_KEY, raw)
   load_script(raw)
-  stop_presentation()
+  close_editor()
 
-  btn_apply.classList.add(`applied`)
-  btn_apply.querySelector(`.btn-apply-label`).textContent = `Applied`
-  clearTimeout(apply_timer)
+  if (!slides.length) {
+    stop_presentation()
+    return
+  }
 
-  apply_timer = setTimeout(() => {
-    close_editor()
-  }, 650)
+  // Force a fresh start even if something was already running
+  clear_all_timeouts()
+  is_running = false
+  start_presentation()
 }
 
-function get_saved_script() {
-  try {
-    let saved = localStorage.getItem(STORAGE_KEY)
+// Whether the info box is showing
+function is_info_open() {
+  return info_modal.classList.contains(`open`)
+}
 
-    if (saved !== null) {
-      return saved
+// Shows or hides the info box
+function set_info_open(open) {
+  info_modal.classList.toggle(`open`, open)
+  info_modal.setAttribute(`aria-hidden`, open ? `false` : `true`)
+  info_modal.inert = !open
+  sync_backdrop()
+}
+
+// Opens the info box and focuses its close button so Enter / Space dismisses it
+function open_info() {
+  end_intro()
+  close_theme_menu()
+  close_editor()
+  set_info_open(true)
+  clearTimeout(info_focus_timer)
+
+  info_focus_timer = setTimeout(() => {
+    if (is_info_open()) {
+      btn_info_close.focus()
     }
-  }
-  catch (err) {
-    // ignore
-  }
-
-  return DEFAULT_SCRIPT
+  }, 250)
 }
 
-function get_saved_loop() {
-  try {
-    return localStorage.getItem(LOOP_KEY) === `1`
-  }
-  catch (err) {
-    return false
+// Closes the info box
+function close_info() {
+  clearTimeout(info_focus_timer)
+  set_info_open(false)
+
+  if (info_modal.contains(document.activeElement)) {
+    document.activeElement.blur()
   }
 }
 
-// ---------- Mouse activity (hide cursor + dock while running) ----------
+// Opens or closes the info box
+function toggle_info() {
+  if (is_info_open()) {
+    close_info()
+  }
+  else {
+    open_info()
+  }
+}
 
+// Closes whichever modal is open
+function close_modals() {
+  close_editor()
+  close_info()
+}
+
+// ---------- Intro (points at the dock on load) ----------
+
+// Highlights the dock and shows the "controls are up here" hint for a few seconds
+function begin_intro() {
+  // Wait two frames so the hint's transition actually plays
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (!intro_ended) {
+        document.body.classList.add(`intro`)
+      }
+    })
+  })
+
+  intro_timer = setTimeout(end_intro, INTRO_DURATION)
+}
+
+// Ends the intro early (or on schedule); it never comes back after this
+function end_intro() {
+  intro_ended = true
+  clearTimeout(intro_timer)
+  document.body.classList.remove(`intro`)
+}
+
+// ---------- Input ----------
+
+// Shows the cursor and dock briefly after the mouse moves
 function on_mouse_activity() {
   document.body.classList.add(`mouse-active`)
   clearTimeout(mouse_timer)
@@ -698,8 +780,7 @@ function on_mouse_activity() {
   }, 1800)
 }
 
-// ---------- Wiring ----------
-
+// Click handler that drops focus afterwards so Space isn't swallowed by the button
 function bind_button(btn, fn) {
   btn.addEventListener(`click`, (e) => {
     e.stopPropagation()
@@ -708,26 +789,8 @@ function bind_button(btn, fn) {
   })
 }
 
-bind_button(btn_editor, toggle_editor)
-bind_button(btn_start, start_presentation)
-bind_button(btn_stop, stop_presentation)
-bind_button(btn_restart, restart_presentation)
-bind_button(btn_loop, toggle_loop)
-bind_button(btn_theme, toggle_theme_menu)
-
-// Clicking anywhere outside the dock closes the theme menu
-document.addEventListener(`click`, (e) => {
-  if (is_theme_menu_open() && !dock.contains(e.target)) {
-    close_theme_menu()
-  }
-})
-bind_button(btn_apply, apply_script)
-bind_button(btn_editor_close, close_editor)
-
-editor_backdrop.addEventListener(`click`, close_editor)
-editor_input.addEventListener(`input`, update_editor_meta)
-
-editor_input.addEventListener(`keydown`, (e) => {
+// Keys inside the editor textarea: Ctrl+Enter applies, Escape closes
+function on_editor_keydown(e) {
   if ((e.ctrlKey || e.metaKey) && (e.key === `Enter`)) {
     e.preventDefault()
     apply_script()
@@ -736,9 +799,10 @@ editor_input.addEventListener(`keydown`, (e) => {
     e.preventDefault()
     close_editor()
   }
-})
+}
 
-window.addEventListener(`keydown`, (e) => {
+// Global keyboard shortcuts
+function on_keydown(e) {
   if (e.target === editor_input) {
     return
   }
@@ -747,10 +811,13 @@ window.addEventListener(`keydown`, (e) => {
     return
   }
 
-  // While the editor is open only Escape should do anything
-  if (is_editor_open()) {
+  // While a modal is open only Escape (and I to toggle info) should do anything
+  if (is_editor_open() || is_info_open()) {
     if (e.code === `Escape`) {
-      close_editor()
+      close_modals()
+    }
+    else if ((e.code === `KeyI`) && is_info_open()) {
+      close_info()
     }
 
     return
@@ -783,38 +850,43 @@ window.addEventListener(`keydown`, (e) => {
   else if (e.code === `KeyT`) {
     cycle_theme(e.shiftKey ? -1 : 1)
   }
-})
-
-window.addEventListener(`mousemove`, on_mouse_activity)
-
-// ---------- Intro (points at the dock on load) ----------
-
-let intro_timer = null
-
-function begin_intro() {
-  // Wait a frame so the hint's transition actually plays
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      document.body.classList.add(`intro`)
-    })
-  })
-
-  intro_timer = setTimeout(end_intro, 5000)
+  else if (e.code === `KeyI`) {
+    open_info()
+  }
 }
 
-function end_intro() {
-  clearTimeout(intro_timer)
-  document.body.classList.remove(`intro`)
+// Clicking anywhere outside the dock closes the theme menu
+function on_document_click(e) {
+  if (is_theme_menu_open() && !dock.contains(e.target)) {
+    close_theme_menu()
+  }
 }
 
 // ---------- Init ----------
 
+bind_button(btn_info, toggle_info)
+bind_button(btn_editor, toggle_editor)
+bind_button(btn_start, start_presentation)
+bind_button(btn_stop, stop_presentation)
+bind_button(btn_restart, restart_presentation)
+bind_button(btn_loop, toggle_loop)
+bind_button(btn_theme, toggle_theme_menu)
+bind_button(btn_apply, apply_script)
+bind_button(btn_editor_close, close_editor)
+bind_button(btn_info_close, close_info)
+editor_backdrop.addEventListener(`click`, close_modals)
+editor_input.addEventListener(`input`, update_editor_meta)
+editor_input.addEventListener(`keydown`, on_editor_keydown)
+window.addEventListener(`keydown`, on_keydown)
+window.addEventListener(`mousemove`, on_mouse_activity)
+document.addEventListener(`click`, on_document_click)
 create_particles()
 build_theme_menu()
-set_theme(get_saved_theme())
+set_theme(storage_get(THEME_KEY, THEMES[0].id))
 set_editor_open(false)
-loop_enabled = get_saved_loop()
-editor_input.value = get_saved_script()
+set_info_open(false)
+loop_enabled = storage_get(LOOP_KEY, `0`) === `1`
+editor_input.value = storage_get(STORAGE_KEY, DEFAULT_SCRIPT)
 load_script(editor_input.value)
 update_ui()
 begin_intro()

@@ -141,6 +141,7 @@ obtext/
 ├── index.html      # Stage, overlays, dock navigation & modal editor markup
 ├── style.css      # Cyberpunk visual system, animations, and responsive styles
 ├── base.js        # Script parser, timing engine, animation runner & state management
+├── favicon.svg    # Tab icon
 └── README.md      # Documentation
 ```
 
@@ -148,4 +149,4 @@ obtext/
 
 ## 📄 License
 
-MIT License. Feel free to use, modify, and integrate this into your video workflows, streams, and product recordings.
+Copyright © Merkoba. Licensed under the [GNU General Public License v3.0](LICENSE). You are free to use, modify and redistribute it; derivative works must also be released under GPLv3.

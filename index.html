@@ -46,17 +46,6 @@
     <!-- Subtle control dock -->
     <nav class="dock" id="dock" aria-label="Presentation controls">
         <div class="dock-row">
-            <button class="dock-btn dock-btn-info" id="btn_info" title="About (I)" aria-label="About OBText">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                    stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 11v5.5" />
-                    <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
-                </svg>
-            </button>
-
-            <span class="dock-sep"></span>
-
             <button class="dock-btn dock-btn-start" id="btn_start" title="Start (Space)" aria-label="Start">
                 <svg viewBox="0 0 24 24" fill="currentColor">
                     <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
@@ -77,27 +66,13 @@
                 </svg>
             </button>
 
-            <button class="dock-btn dock-btn-loop" id="btn_loop" title="Loop: off (L)" aria-label="Loop"
-                aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                    stroke-linejoin="round">
-                    <path d="M17 2l3 3-3 3" />
-                    <path d="M4 11V9a4 4 0 0 1 4-4h12" />
-                    <path d="M7 22l-3-3 3-3" />
-                    <path d="M20 13v2a4 4 0 0 1-4 4H4" />
-                </svg>
-            </button>
-
             <span class="dock-sep"></span>
 
-            <button class="dock-btn dock-btn-theme" id="btn_theme" title="Theme (T)" aria-label="Theme"
-                aria-haspopup="true" aria-expanded="false" aria-controls="theme_menu">
+            <button class="dock-btn dock-btn-settings" id="btn_settings" title="Settings (S)" aria-label="Settings">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round">
-                    <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.7-9-7.7z" />
-                    <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" />
-                    <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" />
-                    <circle cx="15.5" cy="8" r="1.1" fill="currentColor" />
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                 </svg>
             </button>
 
@@ -107,6 +82,7 @@
                 <i class="dock-dot"></i>
                 <span id="slide_counter">– / 0</span>
             </span>
+
         </div>
 
         <button class="dock-edit" id="btn_editor" title="Edit slides (E)" aria-label="Edit slides">
@@ -120,8 +96,6 @@
             <span>Edit slides</span>
             <kbd>E</kbd>
         </button>
-
-        <div class="theme-menu" id="theme_menu" role="menu" aria-label="Themes"></div>
     </nav>
 
     <div class="toast" id="toast" aria-live="polite"></div>
@@ -134,7 +108,7 @@
             <path d="M13 8l5-3 2 5" />
         </svg>
         <span class="dock-hint-text">Controls are up here</span>
-        <span class="dock-hint-keys"><kbd>Space</kbd> start · <kbd>E</kbd> edit · <kbd>L</kbd> loop · <kbd>T</kbd> theme · <kbd>I</kbd> info</span>
+        <span class="dock-hint-keys"><kbd>Space</kbd> start · <kbd>E</kbd> edit · <kbd>S</kbd> settings</span>
     </div>
 
     <!-- Slide editor -->
@@ -179,8 +153,85 @@
         </footer>
     </section>
 
+    <!-- Settings -->
+    <section class="modal settings-modal" id="settings_modal" role="dialog" aria-modal="true" aria-hidden="true"
+        aria-labelledby="settings_title">
+        <header class="info-head">
+            <div class="editor-titles">
+                <span class="editor-kicker">Preferences</span>
+                <h1 class="info-title" id="settings_title">Settings</h1>
+            </div>
+
+            <button class="editor-close" id="btn_settings_close" title="Close (Esc)" aria-label="Close settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </header>
+
+        <div class="settings-section">
+            <h2 class="settings-label">Theme <kbd>T</kbd></h2>
+            <div class="theme-grid" id="theme_grid" role="radiogroup" aria-label="Theme"></div>
+        </div>
+
+        <div class="settings-section">
+            <h2 class="settings-label">Playback</h2>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Loop <kbd>L</kbd></span>
+                    <span class="setting-desc">Start over from slide 1 after the last slide</span>
+                </div>
+                <button class="switch" role="switch" data-setting="loop" aria-label="Loop"></button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Reading pace</span>
+                    <span class="setting-desc">How long each slide stays up</span>
+                </div>
+                <div class="segmented" role="radiogroup" aria-label="Reading pace">
+                    <button role="radio" data-pace="relaxed">Relaxed</button>
+                    <button role="radio" data-pace="normal">Normal</button>
+                    <button role="radio" data-pace="quick">Quick</button>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Progress bar</span>
+                    <span class="setting-desc">Thin timer line under the text</span>
+                </div>
+                <button class="switch" role="switch" data-setting="progress" aria-label="Progress bar"></button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Pause when window loses focus</span>
+                    <span class="setting-desc">Holds after the current slide until you're back. Turn off for OBS
+                        Browser Sources, which lose focus after "Interact".</span>
+                </div>
+                <button class="switch" role="switch" data-setting="pause_on_blur"
+                    aria-label="Pause when window loses focus"></button>
+            </div>
+        </div>
+
+        <footer class="settings-foot">
+            <button class="settings-about" id="btn_about">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 11v5.5" />
+                    <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
+                </svg>
+                About OBText <kbd>I</kbd>
+            </button>
+            <span class="settings-saved">Saved automatically</span>
+        </footer>
+    </section>
+
     <!-- About / info -->
-    <section class="info-modal" id="info_modal" role="dialog" aria-modal="true" aria-hidden="true"
+    <section class="modal" id="info_modal" role="dialog" aria-modal="true" aria-hidden="true"
         aria-labelledby="info_title">
         <header class="info-head">
             <div class="editor-titles">
@@ -210,7 +261,7 @@
             </li>
             <li>
                 <span class="info-step-num">2</span>
-                <div><b>Style</b> it: pick a theme, and turn on loop if you want it to repeat.</div>
+                <div><b>Style</b> it in settings: pick a theme, turn on loop, set the reading pace.</div>
             </li>
             <li>
                 <span class="info-step-num">3</span>
@@ -225,6 +276,7 @@
             <span><kbd>E</kbd> editor</span>
             <span><kbd>L</kbd> loop</span>
             <span><kbd>T</kbd> theme</span>
+            <span><kbd>S</kbd> settings</span>
             <span><kbd>I</kbd> this info</span>
         </div>
 

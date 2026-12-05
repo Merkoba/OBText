@@ -726,8 +726,10 @@ body {
    Control dock (deliberately subtle)
    ========================================================= */
 
-body.is-running:not(.mouse-active) {
-    cursor: none;
+/* Hide the cursor everywhere while playing, including over buttons that set their own cursor */
+body.is-running:not(.mouse-active),
+body.is-running:not(.mouse-active) * {
+    cursor: none !important;
 }
 
 .dock {
@@ -755,21 +757,35 @@ body.is-running:not(.mouse-active) {
         box-shadow 0.5s ease;
 }
 
+/* Hiding while playing is instant (no fade) so a recording never catches a half-visible dock */
 body.is-running .dock {
     opacity: 0;
     transform: translateY(-6px);
+    transition: none;
 }
 
+/* While playing with an idle mouse, hide the dock even if the pointer rests on it */
+body.is-running:not(.mouse-active) .dock {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: none;
+}
+
+/* Showing it again on mouse movement can still fade in */
 body.is-running.mouse-active .dock {
     opacity: 0.12;
     transform: translateY(0);
+    transition:
+        opacity 0.3s ease,
+        transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
 .dock:hover,
 body.is-running .dock:hover,
-.dock:focus-within,
-.dock.menu-open,
-body.is-running .dock.menu-open {
+.dock:focus-within {
     opacity: 1;
     transform: translateY(0);
     background: rgba(12, 12, 20, 0.6);
@@ -1040,34 +1056,12 @@ body.intro .dock-edit {
     --accent: var(--neon-cyan);
 }
 
-.dock-btn-loop {
-    --accent: #ffd166;
-}
-
-/* Loop off: stay neutral, even on hover */
-.dock-btn-loop:not(.is-on):hover {
-    color: rgba(255, 255, 255, 0.62);
-}
-
-.dock-btn-loop:not(.is-on):hover svg {
-    filter: none;
-}
-
-.dock-btn-loop.is-on {
-    color: var(--accent);
-    background: rgba(255, 209, 102, 0.1);
-}
-
-.dock-btn-loop.is-on svg {
-    filter: drop-shadow(0 0 5px var(--accent));
-}
-
-.dock-btn-info {
-    --accent: #8ab4ff;
-}
-
-.dock-btn-theme {
+.dock-btn-settings {
     --accent: #ff9ff3;
+}
+
+.dock-btn-settings:hover svg {
+    animation: spin-once 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dock-btn-restart:hover svg {
@@ -1117,6 +1111,11 @@ body.intro .dock-edit {
     background: var(--neon-green);
     box-shadow: 0 0 8px var(--neon-green);
     animation: dot-pulse 1.4s ease-in-out infinite;
+}
+
+.dock-status[data-state="paused"] .dock-dot {
+    background: #ffd166;
+    box-shadow: 0 0 8px #ffd166;
 }
 
 .dock-status[data-state="done"] .dock-dot {
@@ -1451,144 +1450,301 @@ body.intro .dock-edit {
     }
 }
 /* =========================================================
-   Theme menu (drops from the dock)
+   Settings modal
    ========================================================= */
 
-.theme-menu {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    width: 260px;
-    padding: 6px;
+.modal.settings-modal {
+    width: min(640px, 94vw);
+    gap: 20px;
+}
+
+.settings-section {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    border-radius: 14px;
-    background: rgba(14, 14, 22, 0.88);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-6px) scale(0.98);
-    transform-origin: top right;
-    transition:
-        opacity 0.2s ease,
-        transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-        visibility 0s linear 0.2s;
+    gap: 10px;
 }
 
-.dock.menu-open .theme-menu {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0) scale(1);
-    transition:
-        opacity 0.2s ease,
-        transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-        visibility 0s;
-}
-
-.theme-option {
+.settings-label {
     display: flex;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 8px 10px;
-    border: none;
-    border-radius: 10px;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.78);
+    gap: 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-modal kbd {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.55);
+}
+
+/* Theme cards */
+.theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.theme-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.025);
+    color: rgba(255, 255, 255, 0.8);
     text-align: left;
     cursor: pointer;
     outline: none;
-    transition: background 0.2s ease, color 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.theme-option:hover,
-.theme-option:focus-visible {
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
+.theme-card:hover,
+.theme-card:focus-visible {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.14);
 }
 
-.theme-option.active {
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+.theme-card:active {
+    transform: scale(0.98);
+}
+
+.theme-card.active {
+    border-color: rgba(0, 229, 255, 0.55);
+    background: rgba(0, 229, 255, 0.06);
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25), 0 0 24px rgba(0, 229, 255, 0.1);
 }
 
 .theme-swatch {
-    flex-shrink: 0;
     position: relative;
-    width: 38px;
-    height: 26px;
-    border-radius: 7px;
+    width: 100%;
+    height: 44px;
+    margin-bottom: 6px;
+    border-radius: 8px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .theme-swatch i {
     position: absolute;
-    left: 5px;
-    height: 3px;
+    left: 10px;
+    height: 4px;
     border-radius: 2px;
 }
 
 .theme-swatch i:nth-child(1) {
-    top: 6px;
-    width: 24px;
+    top: 11px;
+    width: 55%;
 }
 
 .theme-swatch i:nth-child(2) {
-    top: 11px;
-    width: 17px;
+    top: 19px;
+    width: 38%;
 }
 
 .theme-swatch i:nth-child(3) {
-    top: 16px;
-    width: 11px;
-}
-
-.theme-text {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
+    top: 27px;
+    width: 24%;
 }
 
 .theme-name {
     font-family: 'Space Grotesk', sans-serif;
     font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.01em;
 }
 
 .theme-desc {
     font-size: 11.5px;
     font-weight: 300;
     color: rgba(255, 255, 255, 0.45);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-.theme-check {
-    width: 14px;
-    height: 14px;
+/* Setting rows */
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.setting-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.setting-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #ffffff;
+}
+
+.setting-desc {
+    font-size: 12px;
+    font-weight: 300;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+/* On/off switch */
+.switch {
+    position: relative;
     flex-shrink: 0;
-    color: var(--neon-green);
-    opacity: 0;
-    transform: scale(0.6);
-    transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    width: 40px;
+    height: 22px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    outline: none;
+    transition: background 0.25s ease, box-shadow 0.25s ease;
 }
 
-.theme-option.active .theme-check {
-    opacity: 1;
-    transform: scale(1);
+.switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s ease;
+}
+
+.switch[aria-checked="true"] {
+    background: linear-gradient(135deg, var(--neon-cyan), var(--neon-green));
+    box-shadow: 0 0 14px rgba(0, 255, 136, 0.25);
+}
+
+.switch[aria-checked="true"]::after {
+    transform: translateX(18px);
+    background: #ffffff;
+}
+
+.switch:focus-visible {
+    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.5);
+}
+
+/* Segmented control (reading pace) */
+.segmented {
+    flex-shrink: 0;
+    display: flex;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.segmented button {
+    padding: 5px 11px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.segmented button:hover,
+.segmented button:focus-visible {
+    color: #ffffff;
+}
+
+.segmented button.active {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Footer */
+.settings-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.settings-about {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px 6px 8px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.settings-about svg {
+    width: 15px;
+    height: 15px;
+}
+
+.settings-about:hover,
+.settings-about:focus-visible {
+    color: #8ab4ff;
+    background: rgba(138, 180, 255, 0.08);
+}
+
+.settings-saved {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.3);
+}
+
+/* Progress bar turned off in settings */
+body.no-progress .progress-wrap {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .theme-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .setting-row {
+        flex-wrap: wrap;
+    }
 }
 
 /* =========================================================
-   Toast (theme / loop feedback from shortcuts)
+   Toast (feedback from shortcuts)
    ========================================================= */
 
 .toast {
@@ -1635,10 +1791,10 @@ body.intro .dock-edit {
 }
 
 /* =========================================================
-   Info modal
+   Modals (info + settings)
    ========================================================= */
 
-.info-modal {
+.modal {
     position: fixed;
     top: 50%;
     left: 50%;
@@ -1669,7 +1825,7 @@ body.intro .dock-edit {
         opacity 0.3s ease;
 }
 
-.info-modal::before {
+.modal::before {
     content: "";
     position: absolute;
     top: -1px;
@@ -1680,7 +1836,7 @@ body.intro .dock-edit {
     opacity: 0.7;
 }
 
-.info-modal.open {
+.modal.open {
     opacity: 1;
     pointer-events: auto;
     transform: translate(-50%, -50%) scale(1);
@@ -1801,4 +1957,21 @@ body.intro .dock-edit {
     .info-keys {
         grid-template-columns: repeat(2, 1fr);
     }
+}
+
+/* =========================================================
+   Playback states
+   ========================================================= */
+
+/* Overlays vanish instantly once playback starts (recording may already be rolling) */
+body.is-running .dock-hint,
+body.is-running .toast:not(.show) {
+    transition: none;
+}
+
+/* Paused (tab hidden / unfocused): freeze every looping background animation too */
+body.is-paused *,
+body.is-paused *::before,
+body.is-paused *::after {
+    animation-play-state: paused !important;
 }

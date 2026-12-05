@@ -1,12 +1,13 @@
 // ---------- Config ----------
 
 let STORAGE_KEY = `obtext_script`
-let LOOP_KEY = `obtext_loop`
 let THEME_KEY = `obtext_theme`
 let SLIDE_IN_DELAY = 60
+let APPLY_START_DELAY = 800
 let INTRO_DURATION = 5000
+let CURSOR_IDLE_DELAY = 1800
 
-// Visuals live in style.css under [data-theme="id"]; swatch is only for the menu preview
+// Visuals live in style.css under [data-theme="id"]; swatch is only for the settings preview
 let THEMES = [
   { id: `neon`, name: `Neon`, desc: `Cyber glow, 3D flips`, swatch: [`#07070c`, `#00e5ff`, `#00ff88`, `#ff007f`] },
   { id: `sunset`, name: `Sunset`, desc: `Synthwave, bold caps`, swatch: [`#14021f`, `#ffb347`, `#ff2a6d`, `#05d9e8`] },
@@ -15,6 +16,21 @@ let THEMES = [
   { id: `paper`, name: `Paper`, desc: `Light editorial serif`, swatch: [`#f3ede2`, `#1f1a14`, `#c84b31`, `#2a4b7c`] },
   { id: `mono`, name: `Mono`, desc: `Minimal, no backdrop`, swatch: [`#000000`, `#f5f5f5`, `#4d9fff`, `#ffd23f`] }
 ]
+
+// Reading-time multipliers for the "Reading pace" setting (reveal speed is unaffected)
+let PACES = {
+  relaxed: 1.4,
+  normal: 1,
+  quick: 0.7
+}
+
+// Persisted settings: name -> { storage key, default }
+let SETTINGS = {
+  loop: { key: `obtext_loop`, value: false },
+  pause_on_blur: { key: `obtext_pause_blur`, value: true },
+  progress: { key: `obtext_progress`, value: true },
+  pace: { key: `obtext_pace`, value: `normal` }
+}
 
 let DEFAULT_SCRIPT = `Use the *container buttons* on the _favorites bar_ of ~Grasshopper~
 ---
@@ -46,20 +62,16 @@ let text_target = document.getElementById(`text_target`)
 let progress_bar = document.getElementById(`progress_bar`)
 let stage = document.getElementById(`stage`)
 let particles_container = document.getElementById(`particles`)
-let dock = document.getElementById(`dock`)
 let dock_status = document.getElementById(`dock_status`)
 let slide_counter = document.getElementById(`slide_counter`)
-let btn_info = document.getElementById(`btn_info`)
 let btn_editor = document.getElementById(`btn_editor`)
 let btn_start = document.getElementById(`btn_start`)
 let btn_stop = document.getElementById(`btn_stop`)
 let btn_restart = document.getElementById(`btn_restart`)
-let btn_loop = document.getElementById(`btn_loop`)
-let btn_theme = document.getElementById(`btn_theme`)
-let theme_menu = document.getElementById(`theme_menu`)
+let btn_settings = document.getElementById(`btn_settings`)
 let toast = document.getElementById(`toast`)
+let backdrop = document.getElementById(`editor_backdrop`)
 let editor = document.getElementById(`editor`)
-let editor_backdrop = document.getElementById(`editor_backdrop`)
 let editor_input = document.getElementById(`editor_input`)
 let editor_count = document.getElementById(`editor_count`)
 let editor_time = document.getElementById(`editor_time`)
@@ -67,21 +79,29 @@ let btn_apply = document.getElementById(`btn_apply`)
 let btn_editor_close = document.getElementById(`btn_editor_close`)
 let info_modal = document.getElementById(`info_modal`)
 let btn_info_close = document.getElementById(`btn_info_close`)
+let settings_modal = document.getElementById(`settings_modal`)
+let btn_settings_close = document.getElementById(`btn_settings_close`)
+let btn_about = document.getElementById(`btn_about`)
+let theme_grid = document.getElementById(`theme_grid`)
 
 // ---------- State ----------
 
+let settings = {}
+let applied_script = ``
 let slides = []
 let active_timeouts = []
 let current_chars = []
 let current_index = -1
 let is_running = false
 let is_done = false
-let loop_enabled = false
+let is_paused = false
+let held_step = null
 let phase_counter = 0
 let current_theme = THEMES[0].id
 let mouse_timer = null
-let editor_focus_timer = null
-let info_focus_timer = null
+let last_mouse_x = null
+let last_mouse_y = null
+let modal_focus_timer = null
 let toast_timer = null
 let intro_timer = null
 let intro_ended = false
@@ -104,18 +124,24 @@ function split_chars(text) {
 
 // Cancels every pending animation / slide timer
 function clear_all_timeouts() {
-  for (let id of active_timeouts) {
-    clearTimeout(id)
+  for (let timer of active_timeouts) {
+    clearTimeout(timer.id)
   }
 
   active_timeouts = []
 }
 
-// setTimeout that is tracked so clear_all_timeouts can cancel it
+// setTimeout that is tracked so clear_all_timeouts can cancel it.
+// Finished timers drop out of the list so long loops don't accumulate them.
 function add_timeout(fn, delay) {
-  let id = setTimeout(fn, delay)
-  active_timeouts.push(id)
-  return id
+  let timer = { id: null }
+
+  timer.id = setTimeout(() => {
+    active_timeouts = active_timeouts.filter(t => t !== timer)
+    fn()
+  }, delay)
+
+  active_timeouts.push(timer)
 }
 
 // Reads a localStorage value, falling back when storage is unavailable (e.g. file://)
@@ -214,10 +240,11 @@ function get_out_stagger(char_count) {
   return Math.min(12, 700 / Math.max(char_count, 1))
 }
 
-// How long a slide stays on screen, based on reveal time plus reading time
+// How long a slide stays on screen: reveal time plus reading time (scaled by the reading pace)
 function compute_duration(lines) {
   let word_count = 0
   let char_count = 0
+  let pace = PACES[settings.pace] || 1
 
   for (let line of lines) {
     for (let word of line) {
@@ -231,7 +258,7 @@ function compute_duration(lines) {
 
   let reveal = (char_count * get_in_stagger(char_count)) + TIMING.reveal_tail
   let read = TIMING.base_read + (word_count * TIMING.per_word) + ((lines.length - 1) * TIMING.per_extra_line)
-  return Math.round(Math.min(TIMING.max, Math.max(TIMING.min, reveal + read)))
+  return Math.round(Math.min(TIMING.max, Math.max(TIMING.min, reveal + (read * pace))))
 }
 
 // Turns the raw script into slides, split on lines made of 3+ dashes
@@ -256,6 +283,7 @@ function parse_script(raw) {
 
 // Replaces the current slide script
 function load_script(raw) {
+  applied_script = raw
   slides = parse_script(raw)
 }
 
@@ -378,7 +406,7 @@ function get_next_index(index) {
     return index + 1
   }
 
-  return loop_enabled ? 0 : -1
+  return settings.loop ? 0 : -1
 }
 
 // Shows a slide, then schedules its exit and the next slide (or the end of playback)
@@ -409,22 +437,34 @@ function show_slide(index) {
       return
     }
 
-    animate_out(chars, () => {
-      show_slide(next)
-    })
+    // Moves on to the next slide
+    let advance = () => {
+      animate_out(chars, () => {
+        show_slide(next)
+      })
+    }
+
+    // Page is hidden / unfocused: keep this fully shown slide up and wait (see sync_pause)
+    if (is_away()) {
+      held_step = advance
+      set_paused(true)
+      return
+    }
+
+    advance()
   }, slide.duration)
 }
 
 // ---------- Playback controls ----------
 
-// Starts playback from slide 1 (opens the editor if there is nothing to play)
-function start_presentation() {
+// Starts playback from slide 1 (opens the editor if there is nothing to play).
+// `delay` is the minimum ms before slide 1 appears; the old slide's exit plays during it.
+function start_presentation(delay = 0) {
   if (is_running) {
     return
   }
 
   end_intro()
-  close_theme_menu()
 
   if (!slides.length) {
     open_editor()
@@ -432,20 +472,29 @@ function start_presentation() {
   }
 
   clear_all_timeouts()
+  hide_cursor()
+  hide_toast()
+  set_paused(false)
   is_running = true
   is_done = false
   phase_counter = 0
   update_ui()
   reset_progress()
+  let started_at = Date.now()
 
   clear_stage(() => {
-    show_slide(0)
+    let remaining = Math.max(0, delay - (Date.now() - started_at))
+
+    add_timeout(() => {
+      show_slide(0)
+    }, remaining)
   })
 }
 
 // Stops playback and clears the stage
 function stop_presentation() {
   clear_all_timeouts()
+  set_paused(false)
   is_running = false
   is_done = false
   current_index = -1
@@ -474,22 +523,41 @@ function toggle_presentation() {
   }
 }
 
-// Sets loop mode and remembers it
-function set_loop(enabled) {
-  loop_enabled = enabled
-  storage_set(LOOP_KEY, enabled ? `1` : `0`)
+// Whether playback should hold: tab hidden, or window unfocused when that setting is on
+function is_away() {
+  return document.hidden || (settings.pause_on_blur && !document.hasFocus())
+}
+
+// Marks playback as paused or not (dock status + frozen background animations)
+function set_paused(paused) {
+  is_paused = paused
+
+  if (!paused) {
+    held_step = null
+  }
+
+  document.body.classList.toggle(`is-paused`, paused)
   update_ui()
 }
 
-// Flips loop mode and announces the new state
-function toggle_loop() {
-  set_loop(!loop_enabled)
-  show_toast(loop_enabled ? `Loop on` : `Loop off`)
+// Resumes a held presentation once the page is visible / focused again.
+// Pausing itself only happens between slides (in show_slide), so a slide always plays in full.
+function sync_pause() {
+  if (!is_paused || is_away()) {
+    return
+  }
+
+  let step = held_step
+  set_paused(false)
+
+  if (step) {
+    step()
+  }
 }
 
 // Syncs the dock (status, counter, button states) with the playback state
 function update_ui() {
-  let state = is_running ? `running` : (is_done ? `done` : `idle`)
+  let state = is_paused ? `paused` : (is_running ? `running` : (is_done ? `done` : `idle`))
   let shown = (current_index >= 0) ? (current_index + 1) : `–`
   dock_status.dataset.state = state
   document.body.classList.toggle(`is-running`, is_running)
@@ -497,9 +565,6 @@ function update_ui() {
   btn_start.disabled = is_running || !slides.length
   btn_stop.disabled = !is_running && !current_chars.length
   btn_restart.disabled = !slides.length
-  btn_loop.classList.toggle(`is-on`, loop_enabled)
-  btn_loop.setAttribute(`aria-pressed`, loop_enabled ? `true` : `false`)
-  btn_loop.title = (loop_enabled ? `Loop: on` : `Loop: off`) + ` (L)`
 }
 
 // Briefly shows a small message at the bottom of the screen
@@ -507,10 +572,84 @@ function show_toast(text) {
   toast.textContent = text
   toast.classList.add(`show`)
   clearTimeout(toast_timer)
+  toast_timer = setTimeout(hide_toast, 1400)
+}
 
-  toast_timer = setTimeout(() => {
-    toast.classList.remove(`show`)
-  }, 1400)
+// Hides the toast message right away
+function hide_toast() {
+  clearTimeout(toast_timer)
+  toast.classList.remove(`show`)
+}
+
+// ---------- Settings ----------
+
+// Loads every setting from storage (booleans are stored as "1" / "0")
+function load_settings() {
+  for (let [name, def] of Object.entries(SETTINGS)) {
+    let raw = storage_get(def.key, null)
+
+    if (raw === null) {
+      settings[name] = def.value
+    }
+    else if (typeof def.value === `boolean`) {
+      settings[name] = raw === `1`
+    }
+    else {
+      settings[name] = raw
+    }
+  }
+}
+
+// Changes a setting, remembers it and applies its effect right away
+function set_setting(name, value) {
+  settings[name] = value
+  storage_set(SETTINGS[name].key, (typeof value === `boolean`) ? (value ? `1` : `0`) : value)
+  apply_settings()
+
+  // Pace changes slide durations; re-parse so upcoming slides use it
+  if (name === `pace`) {
+    load_script(applied_script)
+    update_editor_meta()
+  }
+
+  if (name === `loop`) {
+    update_editor_meta()
+  }
+
+  if (name === `pause_on_blur`) {
+    sync_pause()
+  }
+}
+
+// Applies settings that affect the page directly and syncs the settings controls
+function apply_settings() {
+  document.body.classList.toggle(`no-progress`, !settings.progress)
+
+  for (let el of settings_modal.querySelectorAll(`[data-setting]`)) {
+    el.setAttribute(`aria-checked`, settings[el.dataset.setting] ? `true` : `false`)
+  }
+
+  for (let el of settings_modal.querySelectorAll(`[data-pace]`)) {
+    el.classList.toggle(`active`, el.dataset.pace === settings.pace)
+    el.setAttribute(`aria-checked`, (el.dataset.pace === settings.pace) ? `true` : `false`)
+  }
+}
+
+// Flips loop mode and announces the new state (L shortcut)
+function toggle_loop() {
+  set_setting(`loop`, !settings.loop)
+  show_toast(settings.loop ? `Loop on` : `Loop off`)
+}
+
+// Wires the switches and pace buttons in the settings modal
+function bind_settings_controls() {
+  for (let el of settings_modal.querySelectorAll(`[data-setting]`)) {
+    bind_button(el, () => set_setting(el.dataset.setting, !settings[el.dataset.setting]))
+  }
+
+  for (let el of settings_modal.querySelectorAll(`[data-pace]`)) {
+    bind_button(el, () => set_setting(`pace`, el.dataset.pace))
+  }
 }
 
 // ---------- Themes ----------
@@ -520,21 +659,21 @@ function get_theme(id) {
   return THEMES.find(t => t.id === id) || THEMES[0]
 }
 
-// Applies a theme, remembers it and marks it in the menu
+// Applies a theme, remembers it and marks it in the settings grid
 function set_theme(id) {
   let theme = get_theme(id)
   current_theme = theme.id
   document.documentElement.dataset.theme = theme.id
   storage_set(THEME_KEY, theme.id)
 
-  for (let opt of theme_menu.children) {
-    let active = opt.dataset.theme === theme.id
-    opt.classList.toggle(`active`, active)
-    opt.setAttribute(`aria-checked`, active ? `true` : `false`)
+  for (let card of theme_grid.children) {
+    let active = card.dataset.theme === theme.id
+    card.classList.toggle(`active`, active)
+    card.setAttribute(`aria-checked`, active ? `true` : `false`)
   }
 }
 
-// Moves to the next (dir = 1) or previous (dir = -1) theme
+// Moves to the next (dir = 1) or previous (dir = -1) theme (T shortcut)
 function cycle_theme(dir) {
   let i = THEMES.findIndex(t => t.id === current_theme)
   let next = THEMES[(i + dir + THEMES.length) % THEMES.length]
@@ -542,121 +681,99 @@ function cycle_theme(dir) {
   show_toast(`Theme: ` + next.name)
 }
 
-// Creates one menu entry per theme, with a small colour preview
-function build_theme_menu() {
+// Creates one card per theme in the settings modal, with a small colour preview
+function build_theme_grid() {
   for (let theme of THEMES) {
-    let opt = document.createElement(`button`)
+    let card = document.createElement(`button`)
     let [bg, a, b, c] = theme.swatch
-    opt.className = `theme-option`
-    opt.dataset.theme = theme.id
-    opt.setAttribute(`role`, `menuitemradio`)
+    card.className = `theme-card`
+    card.dataset.theme = theme.id
+    card.setAttribute(`role`, `radio`)
 
-    opt.innerHTML = `
+    card.innerHTML = `
       <span class="theme-swatch" style="background:${bg}">
         <i style="background:${a}"></i><i style="background:${b}"></i><i style="background:${c}"></i>
       </span>
-      <span class="theme-text">
-        <span class="theme-name">${theme.name}</span>
-        <span class="theme-desc">${theme.desc}</span>
-      </span>
-      <svg class="theme-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
-        stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>`
+      <span class="theme-name">${theme.name}</span>
+      <span class="theme-desc">${theme.desc}</span>`
 
-    opt.addEventListener(`click`, (e) => {
-      e.stopPropagation()
-      set_theme(theme.id)
-    })
-
-    theme_menu.appendChild(opt)
+    bind_button(card, () => set_theme(theme.id))
+    theme_grid.appendChild(card)
   }
 }
 
-// Whether the theme dropdown is showing
-function is_theme_menu_open() {
-  return dock.classList.contains(`menu-open`)
+// ---------- Modals (editor, settings, info) ----------
+
+// Whether a modal is showing
+function is_modal_open(modal) {
+  return modal.classList.contains(`open`)
 }
 
-// Shows the theme dropdown under the dock
-function open_theme_menu() {
+// Shows or hides a modal; `inert` keeps hidden ones out of the tab order
+function set_modal_open(modal, open) {
+  modal.classList.toggle(`open`, open)
+  modal.setAttribute(`aria-hidden`, open ? `false` : `true`)
+  modal.inert = !open
+  backdrop.classList.toggle(`open`, [editor, settings_modal, info_modal].some(is_modal_open))
+}
+
+// Opens a modal (closing any other) and focuses `focus_el` once it has animated in
+function open_modal(modal, focus_el) {
   end_intro()
-  dock.classList.add(`menu-open`)
-  btn_theme.setAttribute(`aria-expanded`, `true`)
-}
+  close_modals()
+  set_modal_open(modal, true)
+  clearTimeout(modal_focus_timer)
 
-// Hides the theme dropdown
-function close_theme_menu() {
-  dock.classList.remove(`menu-open`)
-  btn_theme.setAttribute(`aria-expanded`, `false`)
-
-  if (theme_menu.contains(document.activeElement)) {
-    document.activeElement.blur()
-  }
-}
-
-// Opens or closes the theme dropdown
-function toggle_theme_menu() {
-  if (is_theme_menu_open()) {
-    close_theme_menu()
-  }
-  else {
-    open_theme_menu()
-  }
-}
-
-// ---------- Modals (editor + info) ----------
-
-// Shared backdrop: visible while any modal is open
-function sync_backdrop() {
-  editor_backdrop.classList.toggle(`open`, is_editor_open() || is_info_open())
-}
-
-// Whether the slide editor is showing
-function is_editor_open() {
-  return editor.classList.contains(`open`)
-}
-
-// Shows or hides the editor; `inert` keeps the hidden one out of the tab order
-function set_editor_open(open) {
-  editor.classList.toggle(`open`, open)
-  editor.setAttribute(`aria-hidden`, open ? `false` : `true`)
-  editor.inert = !open
-  sync_backdrop()
-}
-
-// Opens the editor and focuses the textarea once it has slid in
-function open_editor() {
-  end_intro()
-  close_theme_menu()
-  close_info()
-  set_editor_open(true)
-  update_editor_meta()
-  clearTimeout(editor_focus_timer)
-
-  editor_focus_timer = setTimeout(() => {
-    if (is_editor_open()) {
-      editor_input.focus()
+  modal_focus_timer = setTimeout(() => {
+    if (is_modal_open(modal)) {
+      focus_el.focus()
     }
   }, 250)
 }
 
-// Closes the editor without applying changes
-function close_editor() {
-  clearTimeout(editor_focus_timer)
-  set_editor_open(false)
+// Closes a modal and drops focus from anything inside it
+function close_modal(modal) {
+  clearTimeout(modal_focus_timer)
+  set_modal_open(modal, false)
 
-  if (editor.contains(document.activeElement)) {
+  if (modal.contains(document.activeElement)) {
     document.activeElement.blur()
   }
 }
 
-// Opens or closes the editor
-function toggle_editor() {
-  if (is_editor_open()) {
-    close_editor()
+// Opens or closes a modal via its open function
+function toggle_modal(modal, open_fn) {
+  if (is_modal_open(modal)) {
+    close_modal(modal)
   }
   else {
-    open_editor()
+    open_fn()
   }
+}
+
+// Closes whichever modal is open
+function close_modals() {
+  for (let modal of [editor, settings_modal, info_modal]) {
+    if (is_modal_open(modal)) {
+      close_modal(modal)
+    }
+  }
+}
+
+// Opens the slide editor with the textarea focused
+function open_editor() {
+  open_modal(editor, editor_input)
+  update_editor_meta()
+}
+
+// Opens settings with the close button focused
+function open_settings() {
+  open_modal(settings_modal, btn_settings_close)
+}
+
+// Opens the about box with the close button focused so Enter / Space dismisses it
+function open_info() {
+  open_modal(info_modal, btn_info_close)
 }
 
 // Formats a duration as "~42s" or "~1m 5s"
@@ -670,7 +787,7 @@ function update_editor_meta() {
   let parsed = parse_script(editor_input.value)
   let total = parsed.reduce((acc, s) => acc + s.duration, 0)
   editor_count.textContent = parsed.length + (parsed.length === 1 ? ` slide` : ` slides`)
-  editor_time.textContent = format_seconds(total) + (loop_enabled ? ` ↻` : ``)
+  editor_time.textContent = format_seconds(total) + (settings.loop ? ` ↻` : ``)
 }
 
 // Saves the script, closes the editor and plays it from the top
@@ -678,7 +795,7 @@ function apply_script() {
   let raw = editor_input.value
   storage_set(STORAGE_KEY, raw)
   load_script(raw)
-  close_editor()
+  close_modal(editor)
 
   if (!slides.length) {
     stop_presentation()
@@ -688,61 +805,7 @@ function apply_script() {
   // Force a fresh start even if something was already running
   clear_all_timeouts()
   is_running = false
-  start_presentation()
-}
-
-// Whether the info box is showing
-function is_info_open() {
-  return info_modal.classList.contains(`open`)
-}
-
-// Shows or hides the info box
-function set_info_open(open) {
-  info_modal.classList.toggle(`open`, open)
-  info_modal.setAttribute(`aria-hidden`, open ? `false` : `true`)
-  info_modal.inert = !open
-  sync_backdrop()
-}
-
-// Opens the info box and focuses its close button so Enter / Space dismisses it
-function open_info() {
-  end_intro()
-  close_theme_menu()
-  close_editor()
-  set_info_open(true)
-  clearTimeout(info_focus_timer)
-
-  info_focus_timer = setTimeout(() => {
-    if (is_info_open()) {
-      btn_info_close.focus()
-    }
-  }, 250)
-}
-
-// Closes the info box
-function close_info() {
-  clearTimeout(info_focus_timer)
-  set_info_open(false)
-
-  if (info_modal.contains(document.activeElement)) {
-    document.activeElement.blur()
-  }
-}
-
-// Opens or closes the info box
-function toggle_info() {
-  if (is_info_open()) {
-    close_info()
-  }
-  else {
-    open_info()
-  }
-}
-
-// Closes whichever modal is open
-function close_modals() {
-  close_editor()
-  close_info()
+  start_presentation(APPLY_START_DELAY)
 }
 
 // ---------- Intro (points at the dock on load) ----------
@@ -770,14 +833,24 @@ function end_intro() {
 
 // ---------- Input ----------
 
-// Shows the cursor and dock briefly after the mouse moves
-function on_mouse_activity() {
+// Shows the cursor and dock after real mouse movement, hiding them again once it stops
+function on_mouse_activity(e) {
+  // Some browsers fire mousemove without movement (e.g. after layout changes); ignore those
+  if ((e.screenX === last_mouse_x) && (e.screenY === last_mouse_y)) {
+    return
+  }
+
+  last_mouse_x = e.screenX
+  last_mouse_y = e.screenY
   document.body.classList.add(`mouse-active`)
   clearTimeout(mouse_timer)
+  mouse_timer = setTimeout(hide_cursor, CURSOR_IDLE_DELAY)
+}
 
-  mouse_timer = setTimeout(() => {
-    document.body.classList.remove(`mouse-active`)
-  }, 1800)
+// Treats the mouse as idle right away (hides the cursor and dock while running)
+function hide_cursor() {
+  clearTimeout(mouse_timer)
+  document.body.classList.remove(`mouse-active`)
 }
 
 // Click handler that drops focus afterwards so Space isn't swallowed by the button
@@ -797,7 +870,7 @@ function on_editor_keydown(e) {
   }
   else if (e.key === `Escape`) {
     e.preventDefault()
-    close_editor()
+    close_modal(editor)
   }
 }
 
@@ -811,20 +884,18 @@ function on_keydown(e) {
     return
   }
 
-  // While a modal is open only Escape (and I to toggle info) should do anything
-  if (is_editor_open() || is_info_open()) {
+  // While a modal is open only Escape (or the key that opened it) should do anything
+  if ([editor, settings_modal, info_modal].some(is_modal_open)) {
     if (e.code === `Escape`) {
       close_modals()
     }
-    else if ((e.code === `KeyI`) && is_info_open()) {
-      close_info()
+    else if ((e.code === `KeyS`) && is_modal_open(settings_modal)) {
+      close_modal(settings_modal)
+    }
+    else if ((e.code === `KeyI`) && is_modal_open(info_modal)) {
+      close_modal(info_modal)
     }
 
-    return
-  }
-
-  if (is_theme_menu_open() && (e.code === `Escape`)) {
-    close_theme_menu()
     return
   }
 
@@ -842,7 +913,10 @@ function on_keydown(e) {
   }
   else if (e.code === `KeyE`) {
     e.preventDefault()
-    toggle_editor()
+    open_editor()
+  }
+  else if (e.code === `KeyS`) {
+    open_settings()
   }
   else if (e.code === `KeyL`) {
     toggle_loop()
@@ -855,37 +929,34 @@ function on_keydown(e) {
   }
 }
 
-// Clicking anywhere outside the dock closes the theme menu
-function on_document_click(e) {
-  if (is_theme_menu_open() && !dock.contains(e.target)) {
-    close_theme_menu()
-  }
-}
-
 // ---------- Init ----------
 
-bind_button(btn_info, toggle_info)
-bind_button(btn_editor, toggle_editor)
+bind_button(btn_editor, () => toggle_modal(editor, open_editor))
+bind_button(btn_settings, () => toggle_modal(settings_modal, open_settings))
 bind_button(btn_start, start_presentation)
 bind_button(btn_stop, stop_presentation)
 bind_button(btn_restart, restart_presentation)
-bind_button(btn_loop, toggle_loop)
-bind_button(btn_theme, toggle_theme_menu)
 bind_button(btn_apply, apply_script)
-bind_button(btn_editor_close, close_editor)
-bind_button(btn_info_close, close_info)
-editor_backdrop.addEventListener(`click`, close_modals)
+bind_button(btn_editor_close, () => close_modal(editor))
+bind_button(btn_settings_close, () => close_modal(settings_modal))
+bind_button(btn_info_close, () => close_modal(info_modal))
+bind_button(btn_about, open_info)
+backdrop.addEventListener(`click`, close_modals)
 editor_input.addEventListener(`input`, update_editor_meta)
 editor_input.addEventListener(`keydown`, on_editor_keydown)
 window.addEventListener(`keydown`, on_keydown)
 window.addEventListener(`mousemove`, on_mouse_activity)
-document.addEventListener(`click`, on_document_click)
+document.addEventListener(`visibilitychange`, sync_pause)
+window.addEventListener(`focus`, sync_pause)
+load_settings()
 create_particles()
-build_theme_menu()
+build_theme_grid()
+bind_settings_controls()
+apply_settings()
 set_theme(storage_get(THEME_KEY, THEMES[0].id))
-set_editor_open(false)
-set_info_open(false)
-loop_enabled = storage_get(LOOP_KEY, `0`) === `1`
+set_modal_open(editor, false)
+set_modal_open(settings_modal, false)
+set_modal_open(info_modal, false)
 editor_input.value = storage_get(STORAGE_KEY, DEFAULT_SCRIPT)
 load_script(editor_input.value)
 update_ui()

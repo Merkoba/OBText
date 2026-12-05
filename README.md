@@ -105,12 +105,13 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
-| **About** | ℹ️ | <kbd>I</kbd> | Shows what OBText is and how to use it |
+| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, loop, reading pace, progress bar and focus-pausing (all remembered between sessions) |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Restart** | 🔄 | <kbd>R</kbd> | Restarts presentation from slide 1 |
-| **Loop** | 🔁 | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (remembered between sessions) |
-| **Theme** | 🎨 | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> | Opens the theme picker; the shortcut cycles themes forward / back (remembered between sessions) |
+| **Loop** | — | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (also in Settings) |
+| **Theme** | — | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> | Cycles themes forward / back (also in Settings) |
+| **About** | — | <kbd>I</kbd> | Shows what OBText is and how to use it (also linked from Settings) |
 | **Apply & Play** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Saves the script, closes the editor and plays it from slide 1 |
 | **Close Editor** | ✕ | <kbd>Esc</kbd> | Closes the slide editor |
 
@@ -118,13 +119,15 @@ The subtle control dock lives in the **top-right corner**:
 - **Idle**: The dock sits at a faint, non-intrusive 14% opacity.
 - **Running**: The dock and mouse cursor fade to **0% opacity** so OBS recordings capture only the animated card.
 - **Waking Dock**: Moving the mouse during playback momentarily reveals the dock at low opacity so you can pause or restart on demand.
+- **Instant Hide**: Starting playback hides the dock, cursor and any hints instantly (no fade), so a recording that's already rolling never catches them.
+- **Auto-Pause**: When the tab is hidden or the window loses focus, the current slide plays to the end and then holds, fully shown; playback continues when you come back. Turn off *Pause when window loses focus* in Settings to only hold when the tab is hidden (recommended for OBS Browser Sources, which lose focus after closing *Interact*).
 
 ---
 
 ## 🎨 Visual Architecture & Styling
 
 ### Themes
-Pick a theme from the 🎨 button in the dock, or press <kbd>T</kbd> to cycle:
+Pick a theme in Settings (⚙️ in the dock, or <kbd>S</kbd>), or press <kbd>T</kbd> to cycle:
 
 | Theme | Look | Animation |
 | :--- | :--- | :--- |

@@ -109,6 +109,7 @@ The subtle control dock lives in the **top-right corner**:
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Restart** | 🔄 | <kbd>R</kbd> | Restarts presentation from slide 1 |
 | **Loop** | 🔁 | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (remembered between sessions) |
+| **Theme** | 🎨 | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> | Opens the theme picker; the shortcut cycles themes forward / back (remembered between sessions) |
 | **Apply Changes** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Applies textarea script without auto-starting |
 | **Close Editor** | ✕ | <kbd>Esc</kbd> | Closes the slide editor |
 
@@ -120,6 +121,22 @@ The subtle control dock lives in the **top-right corner**:
 ---
 
 ## 🎨 Visual Architecture & Styling
+
+### Themes
+Pick a theme from the 🎨 button in the dock, or press <kbd>T</kbd> to cycle:
+
+| Theme | Look | Animation |
+| :--- | :--- | :--- |
+| **Neon** | Cyber glow, cyan / pink / green neon | 3D character flips with blur |
+| **Sunset** | Synthwave orange & magenta, bold uppercase | Springy skewed rise |
+| **Aurora** | Soft teal / violet light, thin type | Slow defocus-to-sharp |
+| **Terminal** | Green phosphor monospace, heavy scanlines, blinking caret | Typewriter snap-in |
+| **Paper** | Light, warm editorial serif | Gentle fade-up |
+| **Mono** | Pure black, no backdrop (great for chroma / overlays) | Clean slide-up |
+
+Each theme is a block of CSS variables under `[data-theme="..."]` in `style.css` (colours, fonts, stage, highlights and the character in/out motion). To add one, copy a block, then register it in the `THEMES` list in `base.js`.
+
+### Default theme details
 
 - **Stage Card**: Glassmorphism container with backdrop blur, deep shadow, and alternating phase accent colors per slide (cyan / pink themes).
 - **Typography**: Paired with modern Google Fonts:

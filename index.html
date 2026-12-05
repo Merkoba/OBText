@@ -9,10 +9,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&family=Fraunces:wght@600;700&family=Syne:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // Apply the saved theme before first paint to avoid a flash
+        try {
+            document.documentElement.dataset.theme = localStorage.getItem(`obtext_theme`) || `neon`
+        }
+        catch (err) {
+            document.documentElement.dataset.theme = `neon`
+        }
+    </script>
 </head>
 
 <body>
@@ -81,11 +90,28 @@
 
         <span class="dock-sep"></span>
 
+        <button class="dock-btn dock-btn-theme" id="btn_theme" title="Theme (T)" aria-label="Theme"
+            aria-haspopup="true" aria-expanded="false" aria-controls="theme_menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.7-9-7.7z" />
+                <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" />
+                <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" />
+                <circle cx="15.5" cy="8" r="1.1" fill="currentColor" />
+            </svg>
+        </button>
+
+        <span class="dock-sep"></span>
+
         <span class="dock-status" id="dock_status" data-state="idle">
             <i class="dock-dot"></i>
             <span id="slide_counter">– / 0</span>
         </span>
+
+        <div class="theme-menu" id="theme_menu" role="menu" aria-label="Themes"></div>
     </nav>
+
+    <div class="toast" id="toast" aria-live="polite"></div>
 
     <!-- Load-time pointer to the dock -->
     <div class="dock-hint" aria-hidden="true">
@@ -95,7 +121,7 @@
             <path d="M13 8l5-3 2 5" />
         </svg>
         <span class="dock-hint-text">Controls are up here</span>
-        <span class="dock-hint-keys"><kbd>Space</kbd> start · <kbd>E</kbd> edit · <kbd>L</kbd> loop</span>
+        <span class="dock-hint-keys"><kbd>Space</kbd> start · <kbd>E</kbd> edit · <kbd>L</kbd> loop · <kbd>T</kbd> theme</span>
     </div>
 
     <!-- Slide editor -->

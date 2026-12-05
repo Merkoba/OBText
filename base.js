@@ -1,5 +1,16 @@
 let STORAGE_KEY = `obtext_script`
 let LOOP_KEY = `obtext_loop`
+let THEME_KEY = `obtext_theme`
+
+// Visuals live in style.css under [data-theme="id"]; swatch is only for the menu preview
+let THEMES = [
+  { id: `neon`, name: `Neon`, desc: `Cyber glow, 3D flips`, swatch: [`#07070c`, `#00e5ff`, `#00ff88`, `#ff007f`] },
+  { id: `sunset`, name: `Sunset`, desc: `Synthwave, bold caps`, swatch: [`#14021f`, `#ffb347`, `#ff2a6d`, `#05d9e8`] },
+  { id: `aurora`, name: `Aurora`, desc: `Soft light, slow focus`, swatch: [`#030712`, `#5eead4`, `#818cf8`, `#f472b6`] },
+  { id: `terminal`, name: `Terminal`, desc: `Phosphor typewriter`, swatch: [`#010702`, `#a8ffbf`, `#ffb000`, `#3cf0ff`] },
+  { id: `paper`, name: `Paper`, desc: `Light editorial serif`, swatch: [`#f3ede2`, `#1f1a14`, `#c84b31`, `#2a4b7c`] },
+  { id: `mono`, name: `Mono`, desc: `Minimal, no backdrop`, swatch: [`#000000`, `#f5f5f5`, `#4d9fff`, `#ffd23f`] }
+]
 
 let DEFAULT_SCRIPT = `Use the *container buttons* on the _favorites bar_ of ~Grasshopper~
 ---
@@ -34,6 +45,10 @@ let btn_start = document.getElementById(`btn_start`)
 let btn_stop = document.getElementById(`btn_stop`)
 let btn_restart = document.getElementById(`btn_restart`)
 let btn_loop = document.getElementById(`btn_loop`)
+let btn_theme = document.getElementById(`btn_theme`)
+let theme_menu = document.getElementById(`theme_menu`)
+let dock = document.getElementById(`dock`)
+let toast = document.getElementById(`toast`)
 let dock_status = document.getElementById(`dock_status`)
 let slide_counter = document.getElementById(`slide_counter`)
 
@@ -56,6 +71,8 @@ let phase_counter = 0
 let mouse_timer = null
 let editor_focus_timer = null
 let apply_timer = null
+let toast_timer = null
+let current_theme = THEMES[0].id
 
 // Split into user-perceived characters so emoji / combined glyphs aren't torn apart
 let grapheme_segmenter = (typeof Intl !== `undefined` && Intl.Segmenter)
@@ -101,11 +118,9 @@ function create_particles() {
     p.style.animationDelay = delay + `s`
     p.style.animationDuration = duration + `s`
 
-    if ((i % 2) === 0) {
-      p.style.boxShadow = `0 0 10px #00ff88, 0 0 20px #00ff88`
-    }
-    else {
-      p.style.boxShadow = `0 0 10px #00e5ff, 0 0 20px #00e5ff`
+    // Glow colours come from the theme (--particle-a / --particle-b)
+    if ((i % 2) === 1) {
+      p.classList.add(`alt`)
     }
 
     particles_container.appendChild(p)
@@ -230,10 +245,20 @@ function build_slide_dom(slide_obj) {
           part_span.classList.add(part.cls)
         }
 
-        for (let ch of split_chars(part.text)) {
+        let part_chars = split_chars(part.text)
+
+        for (let ci = 0; ci < part_chars.length; ci++) {
           let char_span = document.createElement(`span`)
           char_span.className = `char`
-          char_span.textContent = ch
+          char_span.textContent = part_chars[ci]
+
+          // Lets each char show its slice of one gradient spanning the whole highlight
+          if (part.cls) {
+            char_span.style.setProperty(`--hl-n`, part_chars.length)
+            char_span.style.setProperty(`--hl-i`, ci)
+            char_span.style.setProperty(`--hl-d`, Math.max(part_chars.length - 1, 1))
+          }
+
           part_span.appendChild(char_span)
           char_elements.push(char_span)
         }
@@ -356,6 +381,7 @@ function start_presentation() {
   }
 
   end_intro()
+  close_theme_menu()
 
   if (!slides.length) {
     open_editor()
@@ -417,6 +443,114 @@ function set_loop(enabled) {
 
 function toggle_loop() {
   set_loop(!loop_enabled)
+  show_toast(loop_enabled ? `Loop on` : `Loop off`)
+}
+
+// ---------- Themes ----------
+
+function get_theme(id) {
+  return THEMES.find(t => t.id === id) || THEMES[0]
+}
+
+function set_theme(id) {
+  let theme = get_theme(id)
+  current_theme = theme.id
+  document.documentElement.dataset.theme = theme.id
+
+  try {
+    localStorage.setItem(THEME_KEY, theme.id)
+  }
+  catch (err) {
+    // ignore
+  }
+
+  for (let opt of theme_menu.children) {
+    let active = opt.dataset.theme === theme.id
+    opt.classList.toggle(`active`, active)
+    opt.setAttribute(`aria-checked`, active ? `true` : `false`)
+  }
+}
+
+function cycle_theme(dir) {
+  let i = THEMES.findIndex(t => t.id === current_theme)
+  let next = THEMES[(i + dir + THEMES.length) % THEMES.length]
+  set_theme(next.id)
+  show_toast(`Theme: ` + next.name)
+}
+
+function build_theme_menu() {
+  for (let theme of THEMES) {
+    let opt = document.createElement(`button`)
+    opt.className = `theme-option`
+    opt.dataset.theme = theme.id
+    opt.setAttribute(`role`, `menuitemradio`)
+
+    let [bg, a, b, c] = theme.swatch
+    opt.innerHTML = `
+      <span class="theme-swatch" style="background:${bg}">
+        <i style="background:${a}"></i><i style="background:${b}"></i><i style="background:${c}"></i>
+      </span>
+      <span class="theme-text">
+        <span class="theme-name">${theme.name}</span>
+        <span class="theme-desc">${theme.desc}</span>
+      </span>
+      <svg class="theme-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+        stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>`
+
+    opt.addEventListener(`click`, (e) => {
+      e.stopPropagation()
+      set_theme(theme.id)
+    })
+
+    theme_menu.appendChild(opt)
+  }
+}
+
+function is_theme_menu_open() {
+  return dock.classList.contains(`menu-open`)
+}
+
+function open_theme_menu() {
+  end_intro()
+  dock.classList.add(`menu-open`)
+  btn_theme.setAttribute(`aria-expanded`, `true`)
+}
+
+function close_theme_menu() {
+  dock.classList.remove(`menu-open`)
+  btn_theme.setAttribute(`aria-expanded`, `false`)
+
+  if (theme_menu.contains(document.activeElement)) {
+    document.activeElement.blur()
+  }
+}
+
+function toggle_theme_menu() {
+  if (is_theme_menu_open()) {
+    close_theme_menu()
+  }
+  else {
+    open_theme_menu()
+  }
+}
+
+function get_saved_theme() {
+  try {
+    return localStorage.getItem(THEME_KEY) || THEMES[0].id
+  }
+  catch (err) {
+    return THEMES[0].id
+  }
+}
+
+function show_toast(text) {
+  toast.textContent = text
+  toast.classList.add(`show`)
+  clearTimeout(toast_timer)
+
+  toast_timer = setTimeout(() => {
+    toast.classList.remove(`show`)
+  }, 1400)
 }
 
 function update_ui() {
@@ -464,6 +598,7 @@ function set_editor_open(open) {
 
 function open_editor() {
   end_intro()
+  close_theme_menu()
   clearTimeout(apply_timer)
   reset_apply_button()
   set_editor_open(true)
@@ -578,6 +713,14 @@ bind_button(btn_start, start_presentation)
 bind_button(btn_stop, stop_presentation)
 bind_button(btn_restart, restart_presentation)
 bind_button(btn_loop, toggle_loop)
+bind_button(btn_theme, toggle_theme_menu)
+
+// Clicking anywhere outside the dock closes the theme menu
+document.addEventListener(`click`, (e) => {
+  if (is_theme_menu_open() && !dock.contains(e.target)) {
+    close_theme_menu()
+  }
+})
 bind_button(btn_apply, apply_script)
 bind_button(btn_editor_close, close_editor)
 
@@ -613,6 +756,11 @@ window.addEventListener(`keydown`, (e) => {
     return
   }
 
+  if (is_theme_menu_open() && (e.code === `Escape`)) {
+    close_theme_menu()
+    return
+  }
+
   // Ignore auto-repeat so holding a key doesn't rapidly toggle
   if (e.repeat) {
     return
@@ -631,6 +779,9 @@ window.addEventListener(`keydown`, (e) => {
   }
   else if (e.code === `KeyL`) {
     toggle_loop()
+  }
+  else if (e.code === `KeyT`) {
+    cycle_theme(e.shiftKey ? -1 : 1)
   }
 })
 
@@ -659,6 +810,8 @@ function end_intro() {
 // ---------- Init ----------
 
 create_particles()
+build_theme_menu()
+set_theme(get_saved_theme())
 set_editor_open(false)
 loop_enabled = get_saved_loop()
 editor_input.value = get_saved_script()

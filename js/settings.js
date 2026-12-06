@@ -2,27 +2,41 @@
 
 // ---------- Settings ----------
 
-// Loads every setting from storage (booleans are stored as "1" / "0")
-function load_settings() {
+// Reads every setting from the shared storage (booleans are stored as "1" / "0")
+function read_stored_settings() {
+  let stored = {}
+
   for (let [name, def] of Object.entries(SETTINGS)) {
     let raw = storage_get(def.key, null)
 
     if (raw === null) {
-      settings[name] = def.value
+      stored[name] = def.value
     }
     else if (typeof def.value === `boolean`) {
-      settings[name] = raw === `1`
+      stored[name] = raw === `1`
     }
     else {
-      settings[name] = raw
+      stored[name] = raw
     }
   }
+
+  return stored
 }
 
-// Changes a setting, remembers it and applies its effect right away
+// Loads every setting from storage
+function load_settings() {
+  Object.assign(settings, read_stored_settings())
+}
+
+// Changes a setting and applies its effect right away. It's remembered in the shared
+// storage only without a deck open; with one, it becomes part of the deck's unsaved changes.
 function set_setting(name, value) {
   settings[name] = value
-  storage_set(SETTINGS[name].key, (typeof value === `boolean`) ? (value ? `1` : `0`) : value)
+
+  if (!current_deck) {
+    storage_set(SETTINGS[name].key, (typeof value === `boolean`) ? (value ? `1` : `0`) : value)
+  }
+
   apply_settings()
 
   // Pace changes slide durations; re-parse so upcoming slides use it
@@ -47,6 +61,8 @@ function set_setting(name, value) {
   if (name === `manual`) {
     update_editor_meta()
   }
+
+  update_deck_ui()
 }
 
 // Applies settings that affect the page directly and syncs the settings controls
@@ -101,12 +117,17 @@ function get_theme(id) {
   return THEMES.find(t => t.id === id) || THEMES[0]
 }
 
-// Applies a theme, remembers it and marks it in the settings grid
+// Applies a theme, remembers it (like settings: only without a deck open) and marks it in the settings grid
 function set_theme(id) {
   let theme = get_theme(id)
   current_theme = theme.id
   document.documentElement.dataset.theme = theme.id
-  storage_set(THEME_KEY, theme.id)
+
+  if (!current_deck) {
+    storage_set(THEME_KEY, theme.id)
+  }
+
+  update_deck_ui()
 
   for (let card of theme_grid.children) {
     let active = card.dataset.theme === theme.id

@@ -40,6 +40,20 @@ let slide_pop_text = document.getElementById(`slide_pop_text`)
 let slide_pop_seconds = document.getElementById(`slide_pop_seconds`)
 let btn_slide_pop_ok = document.getElementById(`btn_slide_pop_ok`)
 let btn_slide_pop_cancel = document.getElementById(`btn_slide_pop_cancel`)
+let deck_title = document.getElementById(`deck_title`)
+let deck_bar = document.getElementById(`deck_bar`)
+let deck_menu = document.getElementById(`deck_menu`)
+let deck_status = document.getElementById(`deck_status`)
+let btn_deck_menu = document.getElementById(`btn_deck_menu`)
+let btn_deck_save = document.getElementById(`btn_deck_save`)
+let btn_deck_save_as = document.getElementById(`btn_deck_save_as`)
+let btn_deck_rename = document.getElementById(`btn_deck_rename`)
+let btn_deck_delete = document.getElementById(`btn_deck_delete`)
+let deck_prompt_label = document.getElementById(`deck_prompt_label`)
+let deck_prompt_input = document.getElementById(`deck_prompt_input`)
+let btn_deck_prompt_ok = document.getElementById(`btn_deck_prompt_ok`)
+let btn_deck_prompt_cancel = document.getElementById(`btn_deck_prompt_cancel`)
+let settings_saved = document.getElementById(`settings_saved`)
 
 // ---------- State ----------
 
@@ -65,6 +79,12 @@ let modal_focus_timer = null
 let toast_timer = null
 let intro_timer = null
 let intro_ended = false
+let current_deck = null
+let deck_baseline = ``
+let deck_stale = false
+let deck_pin = ``
+let deck_sync_timer = null
+let deck_prompt_handler = null
 
 // Split into user-perceived characters so emoji / combined glyphs aren't torn apart
 let grapheme_segmenter = (typeof Intl !== `undefined` && Intl.Segmenter)

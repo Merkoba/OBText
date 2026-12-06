@@ -44,13 +44,71 @@ function storage_get(key, fallback) {
   }
 }
 
-// Writes a localStorage value, silently ignoring unavailable storage
+// Writes a localStorage value, silently ignoring unavailable storage. Returns whether it was stored
 function storage_set(key, value) {
   try {
     localStorage.setItem(key, value)
+    return true
   }
   catch (err) {
-    // Storage may be blocked; settings just won't persist
+    // Storage may be blocked or full; settings just won't persist
+    return false
+  }
+}
+
+// Removes a localStorage value, ignoring unavailable storage
+function storage_remove(key) {
+  try {
+    localStorage.removeItem(key)
+  }
+  catch (err) {
+    // Nothing to remove when storage is unavailable
+  }
+}
+
+// Every localStorage key that starts with `prefix`
+function storage_keys(prefix) {
+  let keys = []
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      let key = localStorage.key(i)
+
+      if (key && key.startsWith(prefix)) {
+        keys.push(key)
+      }
+    }
+  }
+  catch (err) {
+    // Unavailable storage simply has no keys
+  }
+
+  return keys
+}
+
+// Reads a sessionStorage value (kept per tab / OBS source across reloads)
+function session_get(key, fallback) {
+  try {
+    let value = sessionStorage.getItem(key)
+    return (value === null) ? fallback : value
+  }
+  catch (err) {
+    return fallback
+  }
+}
+
+// Writes a sessionStorage value; an empty / null value removes it
+function session_set(key, value) {
+  try {
+    if (value) {
+      sessionStorage.setItem(key, value)
+    }
+    else {
+      sessionStorage.removeItem(key)
+    }
+  }
+  catch (err) {
+    // Without session storage the open deck just isn't remembered across reloads
   }
 }
 

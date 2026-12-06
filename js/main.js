@@ -34,6 +34,7 @@ set_modal_open(settings_modal, false)
 set_modal_open(info_modal, false)
 editor_input.value = storage_get(STORAGE_KEY, DEFAULT_SCRIPT)
 load_script(editor_input.value)
+init_decks()
 update_ui()
 begin_intro()
 window.obtext = api

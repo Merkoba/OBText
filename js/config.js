@@ -4,6 +4,12 @@
 
 let STORAGE_KEY = `obtext_script`
 let THEME_KEY = `obtext_theme`
+let DECK_PREFIX = `obtext_deck:`
+let DECK_SESSION_KEY = `obtext_open_deck`
+let DECK_PIN_SEEN_KEY = `obtext_pin_seen`
+let DECK_PIN_VAR = `--obtext-deck`
+let DECK_NAME_MAX = 40
+let DECK_SYNC_DELAY = 300
 let API_VERSION = `1`
 let SLIDE_IN_DELAY = 60
 let APPLY_START_DELAY = 800

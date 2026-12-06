@@ -19,6 +19,7 @@ function get_state() {
     index: current_index,
     count: get_slides().length,
     theme: current_theme,
+    deck: current_deck,
     settings: { ...settings }
   }
 }
@@ -62,9 +63,15 @@ function api_set_script(text, opts = {}) {
   editor_input.value = raw
   load_script(raw)
 
-  if (opts.save) {
+  // Saves into the open deck when there is one, else into the scratch workspace
+  if (opts.save && current_deck) {
+    save_deck(current_deck)
+  }
+  else if (opts.save) {
     storage_set(STORAGE_KEY, raw)
   }
+
+  update_deck_ui()
 
   if ((opts.play === false) || !slides.length) {
     stop_presentation()
@@ -131,7 +138,34 @@ function api_get(name) {
   return settings[name]
 }
 
-// Subscribes to "slide", "end" or "state"; returns a function that unsubscribes
+// Opens a saved deck by name (null opens scratch); throws on unknown names. Unsaved edits are dropped
+function api_open_deck(name) {
+  if (name === null) {
+    switch_deck(null)
+    return
+  }
+
+  let clean = clean_deck_name(name)
+
+  if (!list_decks().includes(clean)) {
+    throw new Error(`Unknown deck "${name}". Saved: ` + (list_decks().join(`, `) || `none`))
+  }
+
+  switch_deck(clean)
+}
+
+// Saves the page (text, theme, settings) as a deck: the open one by default. Returns whether it saved
+function api_save_deck(name) {
+  let clean = clean_deck_name((name === undefined) ? current_deck : name)
+
+  if (!clean) {
+    throw new Error(`No deck is open: pass a name, e.g. obtext.save_deck("intro")`)
+  }
+
+  return save_deck(clean)
+}
+
+// Subscribes to "slide", "end", "state" or "deck"; returns a function that unsubscribes
 function api_on(name, fn) {
   let handler = (e) => fn(e.detail)
   window.addEventListener(`obtext:` + name, handler)
@@ -146,7 +180,11 @@ function api_help() {
     `obtext.show(text, { duration, wait })   Show text now (interrupts, then the playlist resumes). Queued. Returns a Promise.`,
     `obtext.stream({ wait })             Live text: returns { write(text), end(), cancel(), done }. Types in as it arrives,`,
     `                                    pages itself when long. obtext.stream(readable_or_async_iterable) pipes a source.`,
-    `obtext.set_script(text, { play, save })   Replace the playlist. play defaults to true, save to false.`,
+    `obtext.set_script(text, { play, save })   Replace the playlist. play defaults to true, save to false`,
+    `                                    (save stores it in the open deck, or the scratch workspace).`,
+    `obtext.decks() / deck()             Saved deck names / the open one (null = scratch)`,
+    `obtext.open_deck(name)              Open a saved deck (null = scratch). Unsaved edits are dropped`,
+    `obtext.save_deck(name?)             Save text, theme and settings as a deck (default: the open one)`,
     `obtext.get_script()                 Current playlist text`,
     `obtext.play() / stop() / restart()  Playback`,
     `obtext.next() / prev()              Step slides (next also releases a waiting slide)`,
@@ -155,7 +193,7 @@ function api_help() {
     `obtext.set(name, value) / get(name) loop, manual, pace (relaxed|normal|quick), progress, transparent, uppercase,`,
     `                                    font (` + FONTS.map(f => f.id).join(`|`) + `)`,
     `obtext.state()                      Playback state snapshot`,
-    `obtext.on(event, fn)                "slide" | "end" | "state"; returns an unsubscribe function`,
+    `obtext.on(event, fn)                "slide" | "end" | "state" | "deck"; returns an unsubscribe function`,
     ``,
     `Text uses the editor syntax: --- between slides (--- 5s / --- wait set the slide above's timing),`,
     `*cyan* _pink_ ~green~ highlights.`,
@@ -180,6 +218,10 @@ let api = Object.freeze({
   fonts: () => FONTS.map(f => f.id),
   set: api_set,
   get: api_get,
+  decks: list_decks,
+  deck: () => current_deck,
+  open_deck: api_open_deck,
+  save_deck: api_save_deck,
   state: get_state,
   on: api_on,
   help: api_help

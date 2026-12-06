@@ -9,10 +9,14 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
     <script>
-        // Apply the saved theme and font before first paint to avoid a flash
+        // Apply the saved theme and font before first paint to avoid a flash (from the deck this tab / source
+        // had open, if any)
         try {
-            document.documentElement.dataset.theme = localStorage.getItem(`obtext_theme`) || `neon`
-            document.documentElement.dataset.font = localStorage.getItem(`obtext_font`) || `sans`
+            let open = sessionStorage.getItem(`obtext_open_deck`)
+            let deck = (open && JSON.parse(localStorage.getItem(`obtext_deck:` + open))) || {}
+            let font = deck.settings && deck.settings.font
+            document.documentElement.dataset.theme = deck.theme || localStorage.getItem(`obtext_theme`) || `neon`
+            document.documentElement.dataset.font = font || localStorage.getItem(`obtext_font`) || `sans`
         }
         catch (err) {
             document.documentElement.dataset.theme = `neon`
@@ -128,8 +132,10 @@
     <section class="editor" id="editor" aria-hidden="true" aria-labelledby="editor_title">
         <header class="editor-head">
             <div class="editor-titles">
-                <span class="editor-kicker">Script</span>
-                <h1 class="editor-title" id="editor_title">Slides</h1>
+                <span class="editor-kicker">Deck</span>
+                <h1 class="editor-title" id="editor_title">
+                    <span id="deck_title">Scratch</span><i class="deck-dot" title="Unsaved changes"></i>
+                </h1>
             </div>
 
             <div class="editor-meta">
@@ -143,6 +149,44 @@
                 </svg>
             </button>
         </header>
+
+        <!-- Decks: open / save / rename / delete, or an inline name prompt in their place -->
+        <div class="deck-bar" id="deck_bar">
+            <div class="deck-actions">
+                <div class="deck-menu-wrap">
+                    <button class="tool" id="btn_deck_menu" aria-haspopup="menu" aria-expanded="false"
+                        title="Open a saved deck">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                        </svg>
+                        Decks
+                        <svg class="deck-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="deck-menu" id="deck_menu" role="menu" aria-label="Decks"></div>
+                </div>
+
+                <button class="tool" id="btn_deck_save" title="Save text, theme and settings to this deck (Ctrl+S)">
+                    Save
+                </button>
+                <button class="tool" id="btn_deck_save_as" title="Save as a new deck">Save as…</button>
+                <button class="tool" id="btn_deck_rename" title="Rename this deck">Rename</button>
+                <button class="tool" id="btn_deck_delete" title="Delete this deck">Delete</button>
+
+                <span class="tool-status" id="deck_status">Scratch · not a deck</span>
+            </div>
+
+            <div class="deck-prompt">
+                <span class="deck-prompt-label" id="deck_prompt_label">Save deck as</span>
+                <input class="slide-pop-text deck-prompt-input" id="deck_prompt_input" type="text" maxlength="40"
+                    autocomplete="off" spellcheck="false" placeholder="Deck name">
+                <button class="slide-pop-cancel" id="btn_deck_prompt_cancel">Cancel</button>
+                <button class="slide-pop-ok" id="btn_deck_prompt_ok">Save</button>
+            </div>
+        </div>
 
         <div class="editor-body">
             <div class="editor-toolbar" role="toolbar" aria-label="Formatting">
@@ -328,7 +372,7 @@
                 </svg>
                 About OBText <kbd>I</kbd>
             </button>
-            <span class="settings-saved">Saved automatically</span>
+            <span class="settings-saved" id="settings_saved">Saved automatically</span>
         </footer>
     </section>
 
@@ -420,6 +464,7 @@ obtext.help()  <span class="c-dim">// everything else</span></pre>
     <script src="js/stream.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/modals.js"></script>
+    <script src="js/decks.js"></script>
     <script src="js/editor_tools.js"></script>
     <script src="js/input.js"></script>
     <script src="js/api.js"></script>

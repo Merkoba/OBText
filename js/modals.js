@@ -36,6 +36,7 @@ function close_modal(modal) {
 
   if (modal === editor) {
     close_slide_pop(false)
+    close_deck_popups()
   }
 
   if (modal.contains(document.activeElement)) {
@@ -100,6 +101,7 @@ function update_editor_meta() {
   }
 
   update_tool_status()
+  update_deck_ui()
 }
 
 // Puts the built-in demo slideshow in the editor (undoable with Ctrl+Z); Apply & Play runs it
@@ -109,10 +111,14 @@ function load_demo_script() {
   show_toast(`Demo loaded: press Apply & Play`)
 }
 
-// Saves the script, closes the editor and plays it from the top
+// Saves the script (without a deck open; decks are saved with Save), closes the editor and plays it from the top
 function apply_script() {
   let raw = editor_input.value
-  storage_set(STORAGE_KEY, raw)
+
+  if (!current_deck) {
+    storage_set(STORAGE_KEY, raw)
+  }
+
   load_script(raw)
   close_modal(editor)
 

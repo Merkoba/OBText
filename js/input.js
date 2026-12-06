@@ -68,12 +68,23 @@ function on_editor_keydown(e) {
       return
     }
 
+    if (close_deck_popups()) {
+      return
+    }
+
     close_modal(editor)
   }
 }
 
 // Global keyboard shortcuts
 function on_keydown(e) {
+  // Ctrl+S in the editor saves the deck (or asks for a name in scratch) instead of saving the page
+  if ((e.ctrlKey || e.metaKey) && (e.code === `KeyS`) && is_modal_open(editor)) {
+    e.preventDefault()
+    save_open_deck()
+    return
+  }
+
   // Typing in the editor or popover; synthetic events can target window, which isn't a Node
   if ((e.target === editor_input) || ((e.target instanceof Node) && slide_pop.contains(e.target))) {
     return
@@ -86,7 +97,10 @@ function on_keydown(e) {
   // While a modal is open only Escape (or the key that opened it) should do anything
   if ([editor, settings_modal, info_modal].some(is_modal_open)) {
     if (e.code === `Escape`) {
-      close_modals()
+      // The deck list / prompt closes first, then the editor
+      if (!close_deck_popups()) {
+        close_modals()
+      }
     }
     else if ((e.code === `KeyS`) && is_modal_open(settings_modal)) {
       close_modal(settings_modal)

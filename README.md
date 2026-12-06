@@ -21,6 +21,7 @@ OBText turns plain text into smooth, cyber-aesthetic kinetic typography with 3D 
 - **Transparent Background**: Float just the text over your video in an OBS Browser Source.
 - **Scriptable**: A `window.obtext` API (with live text streaming) for the console, userscripts and extensions.
 - **Inline Text Highlights**: Highlight key phrases with instant inline markup (`*cyan*`, `_pink_`, `~green~`).
+- **Decks**: Save slideshows (text, theme and settings) under a name and switch between them. Every open copy (tabs, OBS Browser Sources) sees changes as soon as you save.
 - **Live Slide Editor**: Built-in glassmorphism dropdown editor with real-time slide count, total runtime estimation, and `localStorage` persistence.
 - **Zero Build Tools, Fully Offline**: Pure HTML, CSS, and vanilla JavaScript with native system fonts. No downloads; runs straight from the filesystem or any static web server.
 
@@ -46,6 +47,27 @@ python3 -m http.server 8080
 3. Check **Shutdown source when not visible** (recommended).
 4. Interact with the source by right-clicking it in OBS and selecting **Interact** to open the editor or start/stop playback.
 5. Optional: turn on **Transparent background** in Settings so only the text card is drawn over your scene (OBS Browser Sources support transparency; in a normal browser it's shown as a checkerboard). Pick the **Mono** theme too if you want just the text, without the card.
+6. Optional: to have a source always open a certain [deck](#-decks), add this line to its **Custom CSS** box (in the Browser Source properties):
+
+   ```css
+   :root { --obtext-deck: "intro"; }
+   ```
+
+---
+
+## 🗂️ Decks
+
+A **deck** is a saved slideshow: its text plus the theme and every setting (font, loop, pace, transparency…). Prepare several ahead of time (an intro, a "be right back", an outro) and open whichever one you need.
+
+- The bar at the top of the editor has **Decks** (open one), **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>), **Save as…**, **Rename** and **Delete**. The editor title shows the open deck, with a pink dot while it has unsaved changes.
+- **Scratch** is what you get without a deck open. It works like OBText always has: the text is saved when you apply it and settings save as you change them. While a deck is open, changes to its text, theme and settings only stick when you **Save**.
+- **Every open copy shares the decks.** Tabs and OBS Browser Sources all see the same list. When you save a deck, every other copy showing it updates within a moment. If it's playing, the new text shows from the next slide on, so a stream never jumps. A copy with unsaved edits of its own keeps them and shows *Changed elsewhere* instead.
+- **Each copy remembers its own open deck** when it reloads. Without OBS Custom CSS, a source that OBS fully restarts (e.g. with *Shutdown source when not visible*) opens Scratch again.
+- **Pin a deck to an OBS source** with the Custom CSS line above (`--obtext-deck`). The source opens that deck whenever it starts. You can still switch decks by hand in **Interact**, and that choice sticks until the source fully restarts.
+
+For example, edit the *intro* deck in one source's **Interact** window, press <kbd>Ctrl</kbd>+<kbd>S</kbd>, and another source showing *intro* on air picks it up at its next slide.
+
+> Each browser keeps its own storage: decks made in Firefox or Chrome don't show up in OBS (and vice versa). Make the decks for your stream inside OBS, through **Interact**.
 
 ---
 
@@ -143,7 +165,7 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
-| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, transparent background and progress bar (all remembered between sessions) |
+| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, transparent background and progress bar (remembered between sessions, or saved with the open deck) |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Next slide** | › | <kbd>→</kbd> / <kbd>PageDown</kbd> | Skips ahead now, or releases a waiting slide |
@@ -152,7 +174,8 @@ The subtle control dock lives in the **top-right corner**:
 | **Loop** | — | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (also in Settings) |
 | **Theme** | — | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> | Cycles themes forward / back (also in Settings) |
 | **About** | — | <kbd>I</kbd> | Shows what OBText is and how to use it (also linked from Settings) |
-| **Apply & Play** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Saves the script, closes the editor and plays it from slide 1 |
+| **Apply & Play** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Applies the script (saving it in Scratch), closes the editor and plays it from slide 1 |
+| **Save deck** | — | <kbd>Ctrl</kbd> + <kbd>S</kbd> | In the editor: saves the open deck (asks for a name in Scratch) |
 | **Close Editor** | ✕ | <kbd>Esc</kbd> | Closes the slide editor |
 
 ### Ghost Dock & Mouse Auto-Hide
@@ -171,8 +194,11 @@ OBText exposes `window.obtext` so you can drive it from the browser console, a u
 obtext.show(text, { duration, wait })    // Show now; interrupts the playlist, which resumes after. Queued. Returns a Promise<boolean>
 obtext.stream({ wait })                  // Live text that types in as it arrives: returns { write, end, cancel, done }
 obtext.stream(source, { wait })          // Same, fed from a ReadableStream (e.g. a fetch body) or async iterable
-obtext.set_script(text, { play, save })  // Replace the playlist (play defaults to true; save persists it across reloads)
+obtext.set_script(text, { play, save })  // Replace the playlist (play defaults to true; save stores it in the open deck or Scratch)
 obtext.get_script()
+obtext.decks() / obtext.deck()           // Saved deck names / the open one (null = Scratch)
+obtext.open_deck(name)                   // Open a saved deck (null = Scratch); unsaved edits are dropped
+obtext.save_deck(name?)                  // Save text, theme and settings as a deck (default: the open one)
 obtext.play() / obtext.stop() / obtext.restart()
 obtext.next() / obtext.prev()            // Step slides; next() also releases a waiting slide
 obtext.set_theme(id) / obtext.themes()   // neon, sunset, aurora, terminal, paper, mono
@@ -180,8 +206,8 @@ obtext.set(name, value) / obtext.get(name)
                                          // loop, manual, pace ("relaxed" | "normal" | "quick"), progress, transparent,
                                          // font, uppercase
 obtext.fonts()                           // sans, sans-light, rounded, serif, condensed, mono
-obtext.state()                           // { running, waiting, done, streaming, interrupting, queued, index, count, theme, settings }
-obtext.on(event, fn)                     // "slide" | "end" | "state"; returns an unsubscribe function
+obtext.state()                           // { running, waiting, done, streaming, interrupting, queued, index, count, theme, deck, settings }
+obtext.on(event, fn)                     // "slide" | "end" | "state" | "deck"; returns an unsubscribe function
 obtext.help()                            // Prints this summary in the console
 ```
 
@@ -287,6 +313,7 @@ obtext/
 │   ├── stream.js        # obtext.stream(): live typed text with automatic paging
 │   ├── settings.js      # Settings plus theme and font pickers
 │   ├── modals.js        # Editor / settings / info modals, Apply
+│   ├── decks.js         # Saved decks: save / open / rename / delete, live sync, OBS pinning
 │   ├── editor_tools.js  # Editor toolbar and the new-slide / timing popover
 │   ├── input.js         # Load intro, cursor hiding, keyboard shortcuts
 │   ├── api.js           # window.obtext

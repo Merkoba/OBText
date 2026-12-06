@@ -6,22 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OBText — Animated Text Slides</title>
     <meta name="description" content="Configurable animated text slides for OBS product showcases and explainer videos.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&family=Fraunces:wght@600;700&family=Syne:wght@700;800&family=Bebas+Neue&display=swap"
-        rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
     <script>
         // Apply the saved theme and font before first paint to avoid a flash
         try {
             document.documentElement.dataset.theme = localStorage.getItem(`obtext_theme`) || `neon`
-            document.documentElement.dataset.font = localStorage.getItem(`obtext_font`) || `outfit`
+            document.documentElement.dataset.font = localStorage.getItem(`obtext_font`) || `sans`
         }
         catch (err) {
             document.documentElement.dataset.theme = `neon`
-            document.documentElement.dataset.font = `outfit`
+            document.documentElement.dataset.font = `sans`
         }
     </script>
 </head>
@@ -225,6 +220,10 @@
                 <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to apply &amp; play</span>
             </div>
 
+            <button class="btn-demo" id="btn_demo" title="Replace the script with the built-in demo (Ctrl+Z undoes it)">
+                Load demo
+            </button>
+
             <button class="btn-apply" id="btn_apply">
                 <span class="btn-apply-label">Apply &amp; Play</span>
             </button>
@@ -294,16 +293,6 @@
                     <button role="radio" data-pace="normal">Normal</button>
                     <button role="radio" data-pace="quick">Quick</button>
                 </div>
-            </div>
-
-            <div class="setting-row">
-                <div class="setting-text">
-                    <span class="setting-name">Pause when window loses focus</span>
-                    <span class="setting-desc">Holds after the current slide until you're back. Turn off for OBS
-                        Browser Sources, which lose focus after "Interact".</span>
-                </div>
-                <button class="switch" role="switch" data-setting="pause_on_blur"
-                    aria-label="Pause when window loses focus"></button>
             </div>
         </div>
 

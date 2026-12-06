@@ -22,7 +22,7 @@ OBText turns plain text into smooth, cyber-aesthetic kinetic typography with 3D 
 - **Scriptable**: A `window.obtext` API (with live text streaming) for the console, userscripts and extensions.
 - **Inline Text Highlights**: Highlight key phrases with instant inline markup (`*cyan*`, `_pink_`, `~green~`).
 - **Live Slide Editor**: Built-in glassmorphism dropdown editor with real-time slide count, total runtime estimation, and `localStorage` persistence.
-- **Zero Build Tools**: Pure HTML, CSS, and vanilla JavaScript—runs straight from the filesystem or any static web server.
+- **Zero Build Tools, Fully Offline**: Pure HTML, CSS, and vanilla JavaScript with native system fonts. No downloads; runs straight from the filesystem or any static web server.
 
 ---
 
@@ -46,7 +46,6 @@ python3 -m http.server 8080
 3. Check **Shutdown source when not visible** (recommended).
 4. Interact with the source by right-clicking it in OBS and selecting **Interact** to open the editor or start/stop playback.
 5. Optional: turn on **Transparent background** in Settings so only the text card is drawn over your scene (OBS Browser Sources support transparency; in a normal browser it's shown as a checkerboard). Pick the **Mono** theme too if you want just the text, without the card.
-6. Recommended: turn off **Pause when window loses focus** in Settings, since a Browser Source loses focus after you close *Interact*.
 
 ---
 
@@ -61,6 +60,7 @@ You don't need to remember the syntax; the toolbar writes it for you:
 - **Timing**: sets how long the slide under the cursor stays up: *Auto*, *Fixed* seconds, or *Wait* for <kbd>→</kbd>.
 - **New slide**: inserts a slide after the one under the cursor, with its own text and timing.
 - The right side of the toolbar shows which slide the cursor is in and its timing. Everything the toolbar does can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
+- **Load demo** (next to *Apply & Play*) restores the built-in demo slideshow, a ~1m40s tour of OBText's features that is also the default script on first run. It's undoable with <kbd>Ctrl</kbd>+<kbd>Z</kbd> until you apply it.
 
 ### Slide Separation
 Separate each slide using three or more dashes (`---`):
@@ -143,7 +143,7 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
-| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, focus-pausing, transparent background and progress bar (all remembered between sessions) |
+| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, transparent background and progress bar (all remembered between sessions) |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
 | **Next slide** | › | <kbd>→</kbd> / <kbd>PageDown</kbd> | Skips ahead now, or releases a waiting slide |
@@ -160,7 +160,6 @@ The subtle control dock lives in the **top-right corner**:
 - **Running**: The dock and mouse cursor fade to **0% opacity** so OBS recordings capture only the animated card.
 - **Waking Dock**: Moving the mouse during playback momentarily reveals the dock at low opacity so you can pause or restart on demand.
 - **Instant Hide**: Starting playback hides the dock, cursor and any hints instantly (no fade), so a recording that's already rolling never catches them.
-- **Auto-Pause**: When the tab is hidden or the window loses focus, the current slide plays to the end and then holds, fully shown; playback continues when you come back. Turn off *Pause when window loses focus* in Settings to only hold when the tab is hidden (recommended for OBS Browser Sources, which lose focus after closing *Interact*).
 
 ---
 
@@ -179,9 +178,9 @@ obtext.next() / obtext.prev()            // Step slides; next() also releases a 
 obtext.set_theme(id) / obtext.themes()   // neon, sunset, aurora, terminal, paper, mono
 obtext.set(name, value) / obtext.get(name)
                                          // loop, manual, pace ("relaxed" | "normal" | "quick"), progress, transparent,
-                                         // pause_on_blur, font, uppercase
-obtext.fonts()                           // outfit, outfit-light, grotesk, syne, bebas, serif, mono
-obtext.state()                           // { running, paused, waiting, done, streaming, interrupting, queued, index, count, theme, settings }
+                                         // font, uppercase
+obtext.fonts()                           // sans, sans-light, rounded, serif, condensed, mono
+obtext.state()                           // { running, waiting, done, streaming, interrupting, queued, index, count, theme, settings }
 obtext.on(event, fn)                     // "slide" | "end" | "state"; returns an unsubscribe function
 obtext.help()                            // Prints this summary in the console
 ```
@@ -206,9 +205,7 @@ let res = await fetch("http://localhost:8080/some-text-endpoint")
 obtext.stream(res.body)
 ```
 
-Streams are queued with `show()` messages, never wait for focus, and are cancelled by `stop()`, `play()` or `s.cancel()`.
-
-`show()` messages always play through, even when the page is unfocused or hidden (e.g. while you're typing in the devtools console); the focus-pause setting only applies to the playlist.
+Streams are queued with `show()` messages and are cancelled by `stop()`, `play()` or `s.cancel()`.
 
 Text uses the same syntax as the editor (`---` between slides, `*cyan*` `_pink_` `~green~`). Errors (unknown theme / setting) throw with the list of valid values. A `obtext:ready` window event fires once the API is available.
 
@@ -248,24 +245,23 @@ The display font is picked separately in Settings, so any font works with any th
 
 | Font | Face |
 | :--- | :--- |
-| **Outfit** (default) | [Outfit](https://fonts.google.com/specimen/Outfit) 800, geometric and heavy |
-| **Outfit Light** | Outfit 300, airy |
-| **Grotesk** | [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) 700, tight and technical |
-| **Syne** | [Syne](https://fonts.google.com/specimen/Syne) 800, wide display |
-| **Bebas** | [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue), condensed caps (great for video titles) |
-| **Serif** | [Fraunces](https://fonts.google.com/specimen/Fraunces) 700, editorial |
-| **Mono** | [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) 500, code / terminal |
+| **Sans** (default) | The system UI font, heavy: San Francisco (macOS / iOS), Segoe UI (Windows), Roboto / Cantarell / Noto (Linux) |
+| **Sans Light** | The system UI font at a light weight, airy |
+| **Rounded** | SF Pro Rounded on Apple, Arial Rounded MT Bold elsewhere, else the system sans |
+| **Serif** | New York / Georgia / Cambria / DejaVu Serif, editorial |
+| **Condensed** | Impact / Arial Narrow / Liberation Sans Narrow, tall and punchy (great for video titles) |
+| **Mono** | SF Mono / Cascadia / Consolas / DejaVu Sans Mono, code / terminal |
 
-Text is shown exactly as you typed it; turn on **All caps** in Settings to uppercase everything (Bebas is a caps-only face, so it always looks uppercase).
+All fonts are **native system fonts**: nothing is downloaded, so OBText works fully offline and loads instantly. The exact face depends on the OS, and a font a system doesn't have falls back to the next one in its list.
+
+Text is shown exactly as you typed it; turn on **All caps** in Settings to uppercase everything (pairs nicely with **Condensed**).
 
 Each font is a `[data-font="..."]` block in `style.css` with its own weight, letter spacing and size; register new ones in `FONTS` in `js/config.js`.
 
 ### Default theme details
 
 - **Stage Card**: Glassmorphism container with backdrop blur, deep shadow, and alternating phase accent colors per slide (cyan / pink themes).
-- **Typography**: Display text uses the font chosen in Settings (see Fonts); the UI uses:
-  - Accents & Status: **[Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk)**
-  - Script Editor: **[JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono)**
+- **Typography**: Display text uses the font chosen in Settings (see Fonts); the interface uses the system UI font, and the script editor the system monospace font.
 - **Atmosphere**:
   - 3 floating radial gradient orbs
   - Perspective-tilted infinite moving cyber grid

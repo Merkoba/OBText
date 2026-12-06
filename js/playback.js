@@ -75,38 +75,22 @@ function show_slide(index) {
 function end_slide(index, chars) {
   let next = get_next_index(index)
 
-  if ((next < 0) && !interrupt) {
-    finish_playback()
-    return
-  }
-
-  // Moves on to the next slide, or hands back after an interrupt
-  let advance = () => {
-    if (next < 0) {
-      finish_interrupt()
-      return
-    }
-
+  if (next >= 0) {
     animate_out(chars, () => {
       show_slide(next)
     })
   }
-
-  // Page is hidden / unfocused: keep this fully shown slide up and wait (see sync_pause).
-  // obtext.show() messages never hold: the console / an extension usually has focus when they're sent.
-  if (is_away() && !interrupt) {
-    held_step = advance
-    set_paused(true)
-    return
+  else if (interrupt) {
+    finish_interrupt()
   }
-
-  advance()
+  else {
+    finish_playback()
+  }
 }
 
 // Jumps straight to a playlist slide (used by next / prev), exiting whatever is on screen
 function go_to(index) {
   clear_all_timeouts()
-  set_paused(false)
   is_waiting = false
   is_running = true
   is_done = false
@@ -202,7 +186,6 @@ function begin_interrupt(item, resume_index) {
   clear_all_timeouts()
   end_intro()
   hide_toast()
-  set_paused(false)
   is_waiting = false
   is_running = true
   is_done = false
@@ -279,7 +262,6 @@ function start_presentation(delay = 0) {
   cancel_interrupts()
   hide_cursor()
   hide_toast()
-  set_paused(false)
   is_waiting = false
   is_running = true
   is_done = false
@@ -301,7 +283,6 @@ function start_presentation(delay = 0) {
 function stop_presentation() {
   clear_all_timeouts()
   cancel_interrupts()
-  set_paused(false)
   is_waiting = false
   is_running = false
   is_done = false
@@ -331,41 +312,9 @@ function toggle_presentation() {
   }
 }
 
-// Whether playback should hold: tab hidden, or window unfocused when that setting is on
-function is_away() {
-  return document.hidden || (settings.pause_on_blur && !document.hasFocus())
-}
-
-// Marks playback as paused or not (dock status + frozen background animations)
-function set_paused(paused) {
-  is_paused = paused
-
-  if (!paused) {
-    held_step = null
-  }
-
-  document.body.classList.toggle(`is-paused`, paused)
-  update_ui()
-}
-
-// Resumes a held presentation once the page is visible / focused again.
-// Pausing itself only happens between slides (in show_slide), so a slide always plays in full.
-function sync_pause() {
-  if (!is_paused || is_away()) {
-    return
-  }
-
-  let step = held_step
-  set_paused(false)
-
-  if (step) {
-    step()
-  }
-}
-
 // Syncs the dock (status, counter, button states) with the playback state
 function update_ui() {
-  let state = is_paused ? `paused` : (is_waiting ? `waiting` : (is_running ? `running` : (is_done ? `done` : `idle`)))
+  let state = is_waiting ? `waiting` : (is_running ? `running` : (is_done ? `done` : `idle`))
   let shown = (current_index >= 0) ? (current_index + 1) : `–`
   dock_status.dataset.state = state
   dock_status.title = (state === `waiting`) ? `Waiting for → (next)` : ``

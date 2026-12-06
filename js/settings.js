@@ -35,10 +35,6 @@ function set_setting(name, value) {
     update_editor_meta()
   }
 
-  if (name === `pause_on_blur`) {
-    sync_pause()
-  }
-
   // Turning Manual advance off releases a slide that was only waiting because of it
   if ((name === `manual`) && !value && is_waiting && !interrupt) {
     let slide = slides[current_index]
@@ -157,7 +153,7 @@ function build_font_grid() {
     card.setAttribute(`role`, `radio`)
 
     card.innerHTML = `
-      <span class="font-sample" style="font-family:${font.family};font-weight:${font.weight}">Aa</span>
+      <span class="font-sample" data-font="${font.id}" style="font-weight:${font.weight}">Aa</span>
       <span class="font-name">${font.name}</span>`
 
     bind_button(card, () => set_setting(`font`, font.id))

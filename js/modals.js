@@ -102,6 +102,13 @@ function update_editor_meta() {
   update_tool_status()
 }
 
+// Puts the built-in demo slideshow in the editor (undoable with Ctrl+Z); Apply & Play runs it
+function load_demo_script() {
+  replace_range(0, editor_input.value.length, DEFAULT_SCRIPT, 0, 0)
+  editor_input.scrollTop = 0
+  show_toast(`Demo loaded: press Apply & Play`)
+}
+
 // Saves the script, closes the editor and plays it from the top
 function apply_script() {
   let raw = editor_input.value

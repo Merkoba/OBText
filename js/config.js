@@ -24,15 +24,15 @@ let THEMES = [
   { id: `mono`, name: `Mono`, desc: `Minimal, no backdrop`, swatch: [`#000000`, `#f5f5f5`, `#4d9fff`, `#ffd23f`] }
 ]
 
-// Display fonts, independent of the theme; the CSS lives under [data-font="id"]
+// Display fonts (native system stacks, no downloads), independent of the theme.
+// The font stacks live in style.css under [data-font="id"]
 let FONTS = [
-  { id: `outfit`, name: `Outfit`, family: `'Outfit', sans-serif`, weight: 800 },
-  { id: `outfit-light`, name: `Outfit Light`, family: `'Outfit', sans-serif`, weight: 300 },
-  { id: `grotesk`, name: `Grotesk`, family: `'Space Grotesk', sans-serif`, weight: 700 },
-  { id: `syne`, name: `Syne`, family: `'Syne', sans-serif`, weight: 800 },
-  { id: `bebas`, name: `Bebas`, family: `'Bebas Neue', sans-serif`, weight: 400 },
-  { id: `serif`, name: `Serif`, family: `'Fraunces', Georgia, serif`, weight: 700 },
-  { id: `mono`, name: `Mono`, family: `'JetBrains Mono', monospace`, weight: 500 }
+  { id: `sans`, name: `Sans`, weight: 800 },
+  { id: `sans-light`, name: `Sans Light`, weight: 300 },
+  { id: `rounded`, name: `Rounded`, weight: 800 },
+  { id: `serif`, name: `Serif`, weight: 700 },
+  { id: `condensed`, name: `Condensed`, weight: 400 },
+  { id: `mono`, name: `Mono`, weight: 600 }
 ]
 
 // Reading-time multipliers for the "Reading pace" setting (reveal speed is unaffected)
@@ -45,18 +45,90 @@ let PACES = {
 // Persisted settings: name -> { storage key, default }
 let SETTINGS = {
   loop: { key: `obtext_loop`, value: false },
-  pause_on_blur: { key: `obtext_pause_blur`, value: true },
   progress: { key: `obtext_progress`, value: true },
   pace: { key: `obtext_pace`, value: `normal` },
-  font: { key: `obtext_font`, value: `outfit` },
+  font: { key: `obtext_font`, value: `sans` },
   uppercase: { key: `obtext_uppercase`, value: false },
   manual: { key: `obtext_manual`, value: false },
   transparent: { key: `obtext_transparent`, value: false }
 }
 
-let DEFAULT_SCRIPT = `Use the *container buttons* on the _favorites bar_ of ~Grasshopper~
+// The built-in demo slideshow: shown on first run and restorable with the editor's "Load demo" button
+let DEFAULT_SCRIPT = `Meet *OBText*
+--- 3s
+Animated ~text slides~
+for your _videos_ and _streams_
 ---
-You can use this to handle _multiple accounts_ in the *same website*`
+You write *plain text*
+It does the ~animation~
+---
+No video editor
+No keyframes
+No ~install~
+---
+Just open *index.html*
+in any browser
+---
+Made for _OBS_, _YouTube_ demos
+and ~screen recordings~
+---
+Three dashes
+start a *new slide*
+---
+Highlight words in
+*cyan*, _pink_ or ~green~
+---
+Each slide stays up
+just long enough to *read it*
+---
+Or give it an *exact time*
+This one lasts ~two seconds~
+--- 2s
+This slide *waits for you*
+Press ~→~ to continue
+--- wait
+Arrow keys step through slides
+Presenter _clickers_ work too
+---
+Turn on *Manual advance*
+to match every slide to your ~voice~
+---
+The editor has a *toolbar*
+for highlights, timing and ~new slides~
+---
+Six *themes*
+_Neon_ · _Sunset_ · _Aurora_ · _Terminal_ · _Paper_ · _Mono_
+---
+Six ~fonts~
+that mix with *any theme*
+---
+*Loop* it, change the _reading pace_
+or switch to ~all caps~
+---
+*Transparent background*
+puts the text right over your ~video~
+---
+The controls and cursor
+*vanish* while it plays
+---
+Works fully *offline*
+no downloads, no ~accounts~
+---
+It's also *scriptable*
+---
+Send text from the _console_
+a ~userscript~ or an *extension*
+---
+Show *notifications*
+_build results_ or ~LLM replies~
+---
+Stream text in
+*as it arrives*
+---
+Free and open source
+~GPLv3~
+---
+Now go make something *cool* ✨`
 
 // Inline markup -> highlight classes
 let HIGHLIGHT_CLASSES = {

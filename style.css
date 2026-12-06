@@ -2540,6 +2540,18 @@ body.no-progress .progress-wrap {
     color: rgba(255, 255, 255, 0.35);
 }
 
+.info-foot a {
+    color: rgba(255, 255, 255, 0.6);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.info-foot a:hover {
+    color: #ffffff;
+    border-color: currentColor;
+}
+
 @media (max-width: 640px) {
     .info-keys {
         grid-template-columns: repeat(2, 1fr);

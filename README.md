@@ -75,7 +75,7 @@ For example, edit the *intro* deck in one source's **Interact** window, press <k
 
 ## 📡 Remote Control (OBS dock)
 
-`control.html` is a small remote for your OBText sources, meant to sit in OBS as a dock so you never need **Interact** while live. For each OBText page it shows the open deck, the slide counter, the current text and a red **LIVE** badge while the source is on air, with buttons to go back / play or stop / skip / restart and a picker to open another deck. The box at the bottom shows a message right away (like `obtext.show()`) on one page or all of them, then their playlists carry on.
+`control.html` is a small remote for your OBText sources, meant to sit in OBS as a dock so you never need **Interact** while live. For each OBText page it shows the open deck, the slide counter, the current text and a red **LIVE** badge while the source is on air, with buttons to go back / play or stop / skip / restart and a picker to open another deck. The box at the bottom shows a message right away (like `obtext.show()`) on one page or all of them. Afterwards each page goes back to what it was doing: its playlist carries on, its ended last slide comes back, or a stopped page clears again. Tick **Wait** to keep the message up until you skip it.
 
 It talks to the sources through OBS's built-in WebSocket server, since an OBS dock can't see the sources' storage directly.
 
@@ -211,8 +211,8 @@ The subtle control dock lives in the **top-right corner**:
 OBText exposes `window.obtext` so you can drive it from the browser console, a userscript (Tampermonkey / Violentmonkey) or a browser extension, e.g. to show LLM replies, build results, notifications, or to turn a spare screen into a live display. No server or URL parameters needed.
 
 ```js
-obtext.show(text, { duration, wait })    // Show now; interrupts the playlist, which resumes after. Queued. Returns a Promise<boolean>
-obtext.stream({ wait })                  // Live text that types in as it arrives: returns { write, end, cancel, done }
+obtext.show(text, { duration, wait, hold }) // Show now, then go back to what was playing. Queued. Returns a Promise<boolean>
+obtext.stream({ wait, hold })            // Live text that types in as it arrives: returns { write, end, cancel, done }
 obtext.stream(source, { wait })          // Same, fed from a ReadableStream (e.g. a fetch body) or async iterable
 obtext.set_script(text, { play, save })  // Replace the playlist (play defaults to true; save stores it in the open deck or Scratch)
 obtext.get_script()
@@ -232,11 +232,12 @@ obtext.help()                            // Prints this summary in the console
 ```
 
 - `show(text, { duration })` overrides every slide's time (ms); `{ wait: true }` makes them wait for `next()` instead.
+- After a message the page goes back to what it was doing: a playing playlist resumes on the slide it was on, an ended one shows its last slide again, and a stopped page clears. `{ hold: true }` keeps the last message slide up instead when nothing was playing (handy for a spare screen used as a live display).
 - Separators with timing (`--- 5s`, `--- wait`) work in `show()` and `set_script()` too.
 
 ### Streaming (LLMs and other live text)
 
-`obtext.stream()` shows text **while it's still arriving**: new characters type in, already shown ones stay put. Long output pages itself at sentence breaks (about 200 characters per page), a `---` line forces a new page, and each finished page stays up long enough to read before the next one. After `end()`, the last page shows for its reading time and the playlist resumes (or, with `{ wait: true }`, it waits for `next()`).
+`obtext.stream()` shows text **while it's still arriving**: new characters type in, already shown ones stay put. Long output pages itself at sentence breaks (about 200 characters per page), a `---` line forces a new page, and each finished page stays up long enough to read before the next one. After `end()`, the last page shows for its reading time and the page goes back to what it was doing, like after `show()` (or, with `{ wait: true }`, it waits for `next()` first). `{ hold }` works the same as in `show()`.
 
 ```js
 // Write chunks yourself (e.g. tokens from an LLM SDK)

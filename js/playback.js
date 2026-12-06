@@ -180,9 +180,24 @@ function finish_playback() {
 
 // ---------- Interrupts (obtext.show) ----------
 
-// Plays a one-off list of slides on top of the playlist, remembering where to resume
-function begin_interrupt(item, resume_index) {
-  interrupt = { ...item, resume_index }
+// What the playlist is doing, so it can go back to it after an interrupt: "playing" (resume at
+// index, slide 1 while it's still starting), "done" (its last slide held at index) or "stopped"
+function playback_snapshot() {
+  if (is_running) {
+    return { mode: `playing`, index: Math.max(0, current_index) }
+  }
+
+  if (is_done && (current_index >= 0)) {
+    return { mode: `done`, index: current_index }
+  }
+
+  return { mode: `stopped`, index: -1 }
+}
+
+// Plays a one-off list of slides on top of the playlist; `resume` (from playback_snapshot)
+// is what to go back to afterwards
+function begin_interrupt(item, resume) {
+  interrupt = { ...item, resume }
   clear_all_timeouts()
   end_intro()
   hide_toast()
@@ -202,27 +217,62 @@ function begin_interrupt(item, resume_index) {
   })
 }
 
-// An interrupt finished: play the next queued one, resume the playlist, or end
+// An interrupt finished: play the next queued one, or go back to what the playlist was doing
+// before it (playing, ended on its last slide, or stopped with an empty stage)
 function finish_interrupt() {
   let done = interrupt
+  let resume = done.resume
   interrupt = null
   done.resolve(true)
 
   if (interrupt_queue.length) {
-    begin_interrupt(interrupt_queue.shift(), done.resume_index)
+    begin_interrupt(interrupt_queue.shift(), resume)
     return
   }
 
-  // Wasn't playing before the interrupt: leave its last slide up, like a normal end
-  if ((done.resume_index < 0) || !slides.length) {
+  // { hold: true } keeps the message up when there's no running playlist to go back to.
+  // The held message isn't a playlist slide: index -1 makes a later message clear back to empty
+  if (done.hold && (resume.mode !== `playing`)) {
+    current_index = -1
     finish_playback()
+    return
+  }
+
+  if (!slides.length || (resume.mode === `stopped`)) {
+    stop_presentation()
+    return
+  }
+
+  if (resume.mode === `done`) {
+    show_held_slide(Math.min(resume.index, slides.length - 1))
     return
   }
 
   reset_progress()
 
   clear_stage(() => {
-    show_slide(Math.min(done.resume_index, slides.length - 1))
+    show_slide(Math.min(resume.index, slides.length - 1))
+  })
+}
+
+// Puts an ended playlist's last slide back on screen, untimed (it stays up like after a normal end)
+function show_held_slide(index) {
+  is_running = false
+  is_waiting = false
+  is_done = true
+  update_ui()
+  reset_progress()
+
+  clear_stage(() => {
+    let chars = build_slide_dom(slides[index])
+    current_index = index
+    current_chars = chars
+    next_phase()
+    update_ui()
+
+    add_timeout(() => {
+      animate_in(chars)
+    }, SLIDE_IN_DELAY)
   })
 }
 
@@ -268,6 +318,7 @@ function start_presentation(delay = 0, keep_intro = false) {
   is_waiting = false
   is_running = true
   is_done = false
+  current_index = -1
   phase_counter = 0
   update_ui()
   reset_progress()

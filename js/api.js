@@ -27,6 +27,8 @@ function get_state() {
 // Shows text right away on top of the playlist, which resumes afterwards.
 // Calls made while one is showing are queued. Resolves true once shown, false if cancelled.
 // opts.duration (ms) overrides every slide's time; opts.wait makes every slide wait for next().
+// Afterwards the page goes back to what it was doing (playing, ended or stopped); opts.hold keeps
+// the last message slide up instead when the playlist wasn't playing.
 function api_show(text, opts = {}) {
   let list = parse_script(String(text))
 
@@ -45,14 +47,14 @@ function api_show(text, opts = {}) {
   }
 
   return new Promise((resolve) => {
-    let item = { slides: list, resolve }
+    let item = { slides: list, hold: Boolean(opts.hold), resolve }
 
     if (interrupt) {
       interrupt_queue.push(item)
       return
     }
 
-    begin_interrupt(item, (is_running && !interrupt) ? current_index : -1)
+    begin_interrupt(item, playback_snapshot())
   })
 }
 
@@ -83,8 +85,8 @@ function api_set_script(text, opts = {}) {
   start_presentation()
 }
 
-// Starts a live stream: obtext.stream({ wait }) returns { write, end, cancel, done }.
-// obtext.stream(source, { wait }) also pipes an async iterable / ReadableStream into it.
+// Starts a live stream: obtext.stream({ wait, hold }) returns { write, end, cancel, done }.
+// obtext.stream(source, { wait, hold }) also pipes an async iterable / ReadableStream into it.
 function api_stream(source, opts) {
   let is_source = source && (source.getReader || source[Symbol.asyncIterator])
 
@@ -177,8 +179,9 @@ function api_help() {
   console.log([
     `OBText API (v${API_VERSION})`,
     ``,
-    `obtext.show(text, { duration, wait })   Show text now (interrupts, then the playlist resumes). Queued. Returns a Promise.`,
-    `obtext.stream({ wait })             Live text: returns { write(text), end(), cancel(), done }. Types in as it arrives,`,
+    `obtext.show(text, { duration, wait, hold })   Show text now; afterwards the page goes back to what it was doing`,
+    `                                    (hold: keep it up if nothing was playing). Queued. Returns a Promise.`,
+    `obtext.stream({ wait, hold })       Live text: returns { write(text), end(), cancel(), done }. Types in as it arrives,`,
     `                                    pages itself when long. obtext.stream(readable_or_async_iterable) pipes a source.`,
     `obtext.set_script(text, { play, save })   Replace the playlist. play defaults to true, save to false`,
     `                                    (save stores it in the open deck, or the scratch workspace).`,

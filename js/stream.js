@@ -175,7 +175,7 @@ function create_stream(opts = {}) {
   let holder = {}
 
   let done = new Promise((resolve) => {
-    let item = { stream: st, slides: [], resolve }
+    let item = { stream: st, slides: [], hold: Boolean(opts.hold), resolve }
     holder.item = item
 
     if (interrupt) {
@@ -183,7 +183,7 @@ function create_stream(opts = {}) {
       return
     }
 
-    begin_interrupt(item, (is_running && !interrupt) ? current_index : -1)
+    begin_interrupt(item, playback_snapshot())
   })
 
   // Appends text (any chunk size, e.g. LLM tokens)

@@ -16,7 +16,7 @@ OBText turns plain text into smooth, cyber-aesthetic kinetic typography with 3D 
 
 - **OBS-Optimized Clean Capture**: Minimalist, ghosted control dock that auto-hides entirely during playback alongside the mouse cursor.
 - **Configurable Slides via `---`**: Easily separate slides with markdown-style horizontal rules (`---`). Multi-line slides are fully supported.
-- **Smart or Manual Timing**: Durations scale with the amount of text, or set them per slide (`--- 5s`), or make slides wait for <kbd>→</kbd> / a presenter clicker (`--- hold`, or *Manual advance* for all).
+- **Smart or Manual Timing**: Durations scale with the amount of text, or set them per slide (`--- 5s`), or make slides wait for <kbd>→</kbd> / a presenter clicker (`--- wait`, or *Manual advance* for all).
 - **Editor Toolbar**: Highlight, timing and new-slide buttons, so you never have to remember the syntax.
 - **Transparent Background**: Float just the text over your video in an OBS Browser Source.
 - **Scriptable**: A `window.obtext` API (with live text streaming) for the console, userscripts and extensions.
@@ -81,7 +81,7 @@ A separator can carry the timing of the slide **above** it:
 Welcome to the product demo
 --- 3s
 This part needs time to sink in
---- hold
+--- wait
 Thanks for watching!
 ```
 
@@ -89,9 +89,9 @@ Thanks for watching!
 | :--- | :--- |
 | `---` | uses automatic timing (see Smart Timing below) |
 | `--- 5s` / `--- 2.5s` | stays up exactly that many seconds |
-| `--- hold` | stays up until you press <kbd>→</kbd> (or a clicker / `obtext.next()`) |
+| `--- wait` | stays up until you press <kbd>→</kbd> (or a clicker / `obtext.next()`) |
 
-To time the **last** slide, end the script with a separator (e.g. a final `--- 4s`). Anything else after the dashes (like `--- note`) is treated as normal text, not a separator.
+To time the **last** slide, end the script with a separator (e.g. a final `--- 4s`). The older spelling `--- hold` still works as an alias for `--- wait`. Anything else after the dashes (like `--- note`) is treated as normal text, not a separator.
 
 ### Inline Highlights
 Add vibrant neon gradients and glows to words or phrases:
@@ -127,7 +127,7 @@ $$\text{Duration} = \text{Reveal Stagger Time} + \text{Base Read (600ms)} + (\te
 - **Dynamic Reveal Stagger**: Character animation speeds dynamically cap on longer sentences (max ~1.5s in, ~0.7s out) to maintain video momentum.
 - **Bounded**: Clamped between a minimum of `2.2s` and a maximum of `15.0s`.
 
-*All timing parameters can be customized directly in [`base.js`](base.js) under the `TIMING` object. Per-slide `--- 5s` / `--- hold` separators override the automatic duration.*
+*All timing parameters can be customized directly in [`js/config.js`](js/config.js) under the `TIMING` object. Per-slide `--- 5s` / `--- wait` separators override the automatic duration.*
 
 ### Manual Control
 - <kbd>→</kbd> / <kbd>PageDown</kbd> (or the **›** dock button) skips to the next slide right away, or releases a waiting slide. When stopped, it starts playback.
@@ -169,9 +169,9 @@ The subtle control dock lives in the **top-right corner**:
 OBText exposes `window.obtext` so you can drive it from the browser console, a userscript (Tampermonkey / Violentmonkey) or a browser extension, e.g. to show LLM replies, build results, notifications, or to turn a spare screen into a live display. No server or URL parameters needed.
 
 ```js
-obtext.show(text, { duration, hold })    // Show now; interrupts the playlist, which resumes after. Queued. Returns a Promise<boolean>
-obtext.stream({ hold })                  // Live text that types in as it arrives: returns { write, end, cancel, done }
-obtext.stream(source, { hold })          // Same, fed from a ReadableStream (e.g. a fetch body) or async iterable
+obtext.show(text, { duration, wait })    // Show now; interrupts the playlist, which resumes after. Queued. Returns a Promise<boolean>
+obtext.stream({ wait })                  // Live text that types in as it arrives: returns { write, end, cancel, done }
+obtext.stream(source, { wait })          // Same, fed from a ReadableStream (e.g. a fetch body) or async iterable
 obtext.set_script(text, { play, save })  // Replace the playlist (play defaults to true; save persists it across reloads)
 obtext.get_script()
 obtext.play() / obtext.stop() / obtext.restart()
@@ -186,12 +186,12 @@ obtext.on(event, fn)                     // "slide" | "end" | "state"; returns a
 obtext.help()                            // Prints this summary in the console
 ```
 
-- `show(text, { duration })` overrides every slide's time (ms); `{ hold: true }` makes them wait for `next()` instead.
-- Separators with timing (`--- 5s`, `--- hold`) work in `show()` and `set_script()` too.
+- `show(text, { duration })` overrides every slide's time (ms); `{ wait: true }` makes them wait for `next()` instead.
+- Separators with timing (`--- 5s`, `--- wait`) work in `show()` and `set_script()` too.
 
 ### Streaming (LLMs and other live text)
 
-`obtext.stream()` shows text **while it's still arriving**: new characters type in, already shown ones stay put. Long output pages itself at sentence breaks (about 200 characters per page), a `---` line forces a new page, and each finished page stays up long enough to read before the next one. After `end()`, the last page shows for its reading time and the playlist resumes (or, with `{ hold: true }`, it waits for `next()`).
+`obtext.stream()` shows text **while it's still arriving**: new characters type in, already shown ones stay put. Long output pages itself at sentence breaks (about 200 characters per page), a `---` line forces a new page, and each finished page stays up long enough to read before the next one. After `end()`, the last page shows for its reading time and the playlist resumes (or, with `{ wait: true }`, it waits for `next()`).
 
 ```js
 // Write chunks yourself (e.g. tokens from an LLM SDK)
@@ -241,7 +241,7 @@ Pick a theme in Settings (⚙️ in the dock, or <kbd>S</kbd>), or press <kbd>T<
 | **Paper** | Light, warm paper | Gentle fade-up |
 | **Mono** | Pure black, no backdrop (great for chroma / overlays) | Clean slide-up |
 
-Each theme is a block of CSS variables under `[data-theme="..."]` in `style.css` (colours, stage, highlights and the character in/out motion). To add one, copy a block, then register it in the `THEMES` list in `base.js`.
+Each theme is a block of CSS variables under `[data-theme="..."]` in `style.css` (colours, stage, highlights and the character in/out motion). To add one, copy a block, then register it in the `THEMES` list in `js/config.js`.
 
 ### Fonts
 The display font is picked separately in Settings, so any font works with any theme:
@@ -258,7 +258,7 @@ The display font is picked separately in Settings, so any font works with any th
 
 Text is shown exactly as you typed it; turn on **All caps** in Settings to uppercase everything (Bebas is a caps-only face, so it always looks uppercase).
 
-Each font is a `[data-font="..."]` block in `style.css` with its own weight, letter spacing and size; register new ones in `FONTS` in `base.js`.
+Each font is a `[data-font="..."]` block in `style.css` with its own weight, letter spacing and size; register new ones in `FONTS` in `js/config.js`.
 
 ### Default theme details
 
@@ -278,12 +278,27 @@ Each font is a `[data-font="..."]` block in `style.css` with its own weight, let
 
 ```text
 obtext/
-├── index.html      # Stage, overlays, dock navigation & modal editor markup
-├── style.css      # Cyberpunk visual system, animations, and responsive styles
-├── base.js        # Script parser, timing engine, animation runner & state management
-├── favicon.svg    # Tab icon
-└── README.md      # Documentation
+├── index.html           # Stage, dock, editor / settings / info markup; loads the scripts in order
+├── style.css            # Themes, fonts, animations, dock, modals and responsive styles
+├── favicon.svg          # Tab icon
+├── js/
+│   ├── config.js        # Constants: timing, themes, fonts, settings, markup rules
+│   ├── state.js         # DOM element lookups and shared mutable state
+│   ├── utils.js         # Character splitting, tracked timeouts, storage, particles
+│   ├── parse.js         # Script parsing: separators / timing, highlights, durations
+│   ├── render.js        # Slide DOM, character in / out animation, progress bar
+│   ├── playback.js      # Slide flow, next / prev, interrupts, play / stop / pause, dock UI
+│   ├── stream.js        # obtext.stream(): live typed text with automatic paging
+│   ├── settings.js      # Settings plus theme and font pickers
+│   ├── modals.js        # Editor / settings / info modals, Apply
+│   ├── editor_tools.js  # Editor toolbar and the new-slide / timing popover
+│   ├── input.js         # Load intro, cursor hiding, keyboard shortcuts
+│   ├── api.js           # window.obtext
+│   └── main.js          # Wiring and startup (loads last)
+└── README.md            # Documentation
 ```
+
+The scripts are plain `<script>` tags sharing one global scope rather than ES modules, because browsers block modules on `file://` and OBText is meant to run straight from disk. Load order matters: `config.js` / `state.js` first, `main.js` last.
 
 ---
 

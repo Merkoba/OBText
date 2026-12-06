@@ -7,6 +7,10 @@ let SLIDE_IN_DELAY = 60
 let APPLY_START_DELAY = 800
 let INTRO_DURATION = 5000
 let CURSOR_IDLE_DELAY = 1800
+let MIN_SLIDE_MS = 300
+let STREAM_PAGE_CHARS = 200
+let STREAM_STAGGER = 16
+let STREAM_MIN_HOLD = 1500
 
 // Visuals live in style.css under [data-theme="id"]; swatch is only for the settings preview
 let THEMES = [
@@ -43,7 +47,9 @@ let SETTINGS = {
   progress: { key: `obtext_progress`, value: true },
   pace: { key: `obtext_pace`, value: `normal` },
   font: { key: `obtext_font`, value: `outfit` },
-  uppercase: { key: `obtext_uppercase`, value: false }
+  uppercase: { key: `obtext_uppercase`, value: false },
+  manual: { key: `obtext_manual`, value: false },
+  transparent: { key: `obtext_transparent`, value: false }
 }
 
 let DEFAULT_SCRIPT = `Use the *container buttons* on the _favorites bar_ of ~Grasshopper~
@@ -57,8 +63,17 @@ let HIGHLIGHT_CLASSES = {
   "~": `highlight-green`
 }
 
-// A marker pair (*x*, _x_, ~x~) not glued to word chars, so snake_case and a*b stay plain
-let MARKUP_REGEX = /(?<![\w*_~])([*_~])(?!\s)(.+?)(?<!\s)\1(?![\w*_~])/g
+// A marker pair (*x*, _x_, ~x~) around whole words only: markers can't touch a letter / digit
+// on the outside, so wh~aaa~t, snake_case_names and a*b*c stay plain (Unicode-aware, so café counts)
+let MARKUP_REGEX = /(?<![\p{L}\p{N}_*~])([*_~])(?!\s)(.+?)(?<!\s)\1(?![\p{L}\p{N}_*~])/gu
+
+// A letter, digit or underscore: what highlight markers must not touch on the outside
+let WORD_CHAR_REGEX = /[\p{L}\p{N}_]/u
+
+// A slide separator line: 3+ dashes, optionally followed by the timing of the slide above
+// ("--- 5s", "--- 2.5s" or "--- hold"). Anything else after the dashes keeps it a text line.
+let SEPARATOR_REGEX = /^[ \t]*-{3,}(?:[ \t]+(hold|\d+(?:\.\d+)?s))?[ \t]*$/m
+let SEPARATOR_REGEX_ALL = new RegExp(SEPARATOR_REGEX.source, `gm`)
 
 // Smart timing knobs (ms)
 let TIMING = {
@@ -82,6 +97,8 @@ let btn_editor = document.getElementById(`btn_editor`)
 let btn_start = document.getElementById(`btn_start`)
 let btn_stop = document.getElementById(`btn_stop`)
 let btn_restart = document.getElementById(`btn_restart`)
+let btn_prev = document.getElementById(`btn_prev`)
+let btn_next = document.getElementById(`btn_next`)
 let btn_settings = document.getElementById(`btn_settings`)
 let toast = document.getElementById(`toast`)
 let backdrop = document.getElementById(`editor_backdrop`)
@@ -98,6 +115,15 @@ let btn_settings_close = document.getElementById(`btn_settings_close`)
 let btn_about = document.getElementById(`btn_about`)
 let theme_grid = document.getElementById(`theme_grid`)
 let font_grid = document.getElementById(`font_grid`)
+let tool_status = document.getElementById(`tool_status`)
+let btn_timing = document.getElementById(`btn_timing`)
+let btn_new_slide = document.getElementById(`btn_new_slide`)
+let slide_pop = document.getElementById(`slide_pop`)
+let slide_pop_title = document.getElementById(`slide_pop_title`)
+let slide_pop_text = document.getElementById(`slide_pop_text`)
+let slide_pop_seconds = document.getElementById(`slide_pop_seconds`)
+let btn_slide_pop_ok = document.getElementById(`btn_slide_pop_ok`)
+let btn_slide_pop_cancel = document.getElementById(`btn_slide_pop_cancel`)
 
 // ---------- State ----------
 
@@ -113,6 +139,8 @@ let current_index = -1
 let is_running = false
 let is_done = false
 let is_paused = false
+let is_waiting = false
+let slide_pop_mode = ``
 let held_step = null
 let phase_counter = 0
 let current_theme = THEMES[0].id
@@ -279,21 +307,42 @@ function compute_duration(lines) {
   return Math.round(Math.min(TIMING.max, Math.max(TIMING.min, reveal + (read * pace))))
 }
 
-// Turns the raw script into slides, split on lines made of 3+ dashes
+// Turns text into rendered lines (list of words), dropping blank lines
+function parse_lines(text) {
+  return text.split(`\n`)
+    .map(l => l.trim())
+    .filter(Boolean)
+    .map(parse_line)
+    .filter(l => l.length)
+}
+
+// Turns the raw script into slides, split on separator lines (see SEPARATOR_REGEX).
+// Each slide: { text, lines, duration, hold, timing: "auto" | "fixed" | "hold" }
 function parse_script(raw) {
-  let chunks = raw.replace(/\r\n?/g, `\n`).split(/^[ \t]*-{3,}[ \t]*$/m)
+  // split() with a capture group interleaves chunks and directives: chunk, directive, chunk, ...
+  let parts = raw.replace(/\r\n?/g, `\n`).split(SEPARATOR_REGEX)
   let result = []
 
-  for (let chunk of chunks) {
-    let lines = chunk.split(`\n`)
-      .map(l => l.trim())
-      .filter(Boolean)
-      .map(parse_line)
-      .filter(l => l.length)
+  for (let i = 0; i < parts.length; i += 2) {
+    let lines = parse_lines(parts[i])
+    let directive = parts[i + 1]
 
-    if (lines.length) {
-      result.push({ text: chunk.trim(), lines, duration: compute_duration(lines) })
+    if (!lines.length) {
+      continue
     }
+
+    let slide = { text: parts[i].trim(), lines, duration: compute_duration(lines), hold: false, timing: `auto` }
+
+    if (directive === `hold`) {
+      slide.hold = true
+      slide.timing = `hold`
+    }
+    else if (directive) {
+      slide.duration = Math.max(MIN_SLIDE_MS, parseFloat(directive) * 1000)
+      slide.timing = `fixed`
+    }
+
+    result.push(slide)
   }
 
   return result
@@ -419,7 +468,7 @@ function clear_stage(callback) {
 
 // The slides being played right now: an interrupt from obtext.show() or the playlist
 function get_slides() {
-  return interrupt ? interrupt.slides : slides
+  return interrupt ? (interrupt.slides || []) : slides
 }
 
 // Index of the slide after `index`, or -1 when the current list is over.
@@ -432,60 +481,178 @@ function get_next_index(index) {
   return (settings.loop && !interrupt) ? 0 : -1
 }
 
-// Shows a slide, then schedules its exit and the next slide (or the end of playback)
+// Alternates the stage accent on every slide so consecutive slides look distinct
+function next_phase() {
+  stage.classList.toggle(`phase-2`, (phase_counter % 2) === 1)
+  phase_counter += 1
+}
+
+// Whether a slide waits for next() instead of timing out ("--- hold", or Manual advance for the playlist)
+function slide_waits(slide) {
+  return interrupt ? slide.hold : (slide.hold || settings.manual)
+}
+
+// Roughly how long a slide's characters take to finish appearing
+function reveal_time(char_count) {
+  return SLIDE_IN_DELAY + (char_count * get_in_stagger(char_count)) + TIMING.reveal_tail
+}
+
+// Shows a slide, then schedules its exit and the next slide (or waits for next())
 function show_slide(index) {
   let slide = get_slides()[index]
   let chars = build_slide_dom(slide)
+  let waits = slide_waits(slide)
   current_index = index
   current_chars = chars
-
-  // Alternate accents across the whole run so looping keeps alternating
-  stage.classList.toggle(`phase-2`, (phase_counter % 2) === 1)
-  phase_counter += 1
-
+  is_waiting = false
+  next_phase()
   update_ui()
   emit(`slide`, { index, count: get_slides().length, text: slide.text, interrupt: Boolean(interrupt) })
 
   add_timeout(() => {
     animate_in(chars)
-    run_progress(slide.duration - SLIDE_IN_DELAY)
+
+    if (waits) {
+      reset_progress()
+    }
+    else {
+      run_progress(slide.duration - SLIDE_IN_DELAY)
+    }
   }, SLIDE_IN_DELAY)
 
-  add_timeout(() => {
-    let next = get_next_index(index)
+  // Waiting slides stay up until next() (→ key, dock button, API)
+  if (waits) {
+    add_timeout(() => {
+      is_waiting = true
+      update_ui()
+    }, reveal_time(chars.length))
 
-    if ((next < 0) && !interrupt) {
-      finish_playback()
+    return
+  }
+
+  add_timeout(() => {
+    end_slide(index, chars)
+  }, slide.duration)
+}
+
+// A timed slide is over: go to the next one, hand back after an interrupt, or end
+function end_slide(index, chars) {
+  let next = get_next_index(index)
+
+  if ((next < 0) && !interrupt) {
+    finish_playback()
+    return
+  }
+
+  // Moves on to the next slide, or hands back after an interrupt
+  let advance = () => {
+    if (next < 0) {
+      finish_interrupt()
       return
     }
 
-    // Moves on to the next slide, or hands back after an interrupt
-    let advance = () => {
-      if (next < 0) {
-        finish_interrupt()
-        return
-      }
+    animate_out(chars, () => {
+      show_slide(next)
+    })
+  }
 
-      animate_out(chars, () => {
+  // Page is hidden / unfocused: keep this fully shown slide up and wait (see sync_pause).
+  // obtext.show() messages never hold: the console / an extension usually has focus when they're sent.
+  if (is_away() && !interrupt) {
+    held_step = advance
+    set_paused(true)
+    return
+  }
+
+  advance()
+}
+
+// Jumps straight to a playlist slide (used by next / prev), exiting whatever is on screen
+function go_to(index) {
+  clear_all_timeouts()
+  set_paused(false)
+  is_waiting = false
+  is_running = true
+  is_done = false
+  current_index = index
+  update_ui()
+  reset_progress()
+
+  clear_stage(() => {
+    show_slide(index)
+  })
+}
+
+// Advances right away: starts playback when idle, skips a waiting or timed slide,
+// moves a stream to its next page, or ends an interrupt / the playlist at the last slide
+function next_slide() {
+  end_intro()
+
+  if (!is_running && !is_done) {
+    start_presentation()
+    return
+  }
+
+  if (interrupt && interrupt.stream) {
+    stream_skip()
+    return
+  }
+
+  let next = get_next_index(current_index)
+
+  if (next >= 0) {
+    if (interrupt) {
+      clear_all_timeouts()
+      is_waiting = false
+      reset_progress()
+
+      clear_stage(() => {
         show_slide(next)
       })
-    }
 
-    // Page is hidden / unfocused: keep this fully shown slide up and wait (see sync_pause).
-    // obtext.show() messages never hold: the console / an extension usually has focus when they're sent.
-    if (is_away() && !interrupt) {
-      held_step = advance
-      set_paused(true)
       return
     }
 
-    advance()
-  }, slide.duration)
+    go_to(next)
+    return
+  }
+
+  if (interrupt) {
+    clear_all_timeouts()
+    is_waiting = false
+    finish_interrupt()
+    return
+  }
+
+  if (is_running) {
+    clear_all_timeouts()
+    is_waiting = false
+    reset_progress()
+    finish_playback()
+  }
+}
+
+// Goes back one playlist slide (wrapping to the last one when looping)
+function prev_slide() {
+  end_intro()
+
+  if ((!is_running && !is_done) || interrupt) {
+    return
+  }
+
+  let prev = current_index - 1
+
+  if (prev < 0) {
+    prev = settings.loop ? (slides.length - 1) : 0
+  }
+
+  go_to(prev)
 }
 
 // Playback reached the end: the last slide stays on screen
 function finish_playback() {
   is_running = false
+  is_waiting = false
   is_done = true
   update_ui()
   emit(`end`, {})
@@ -500,12 +667,18 @@ function begin_interrupt(item, resume_index) {
   end_intro()
   hide_toast()
   set_paused(false)
+  is_waiting = false
   is_running = true
   is_done = false
   update_ui()
   reset_progress()
 
   clear_stage(() => {
+    if (item.stream) {
+      stream_begin_page()
+      return
+    }
+
     show_slide(0)
   })
 }
@@ -538,12 +711,275 @@ function finish_interrupt() {
 function cancel_interrupts() {
   for (let item of [interrupt, ...interrupt_queue]) {
     if (item) {
+      if (item.stream) {
+        item.stream.cancelled = true
+      }
+
       item.resolve(false)
     }
   }
 
   interrupt = null
   interrupt_queue = []
+}
+
+// ---------- Streams (obtext.stream) ----------
+
+// Splits streamed text into pages: on "---" lines, and automatically at a sentence (or word)
+// boundary once a page passes STREAM_PAGE_CHARS. Cuts only look at text that has fully
+// arrived, so earlier pages never change as more text streams in.
+function split_stream_pages(text) {
+  let pages = []
+
+  for (let part of text.split(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/)) {
+    let rest = part
+
+    while (rest.length > STREAM_PAGE_CHARS) {
+      let cut = find_page_cut(rest)
+      pages.push(rest.slice(0, cut))
+      rest = rest.slice(cut)
+    }
+
+    pages.push(rest)
+  }
+
+  return pages.map(p => p.trim()).filter(Boolean)
+}
+
+// Where to end a page that's too long: last sentence end in its second half, else the last space
+function find_page_cut(text) {
+  let window = text.slice(0, STREAM_PAGE_CHARS + 1)
+  let half = STREAM_PAGE_CHARS * 0.5
+  let cut = -1
+
+  for (let m of window.matchAll(/[.!?…](?=\s)/g)) {
+    if (m.index >= half) {
+      cut = m.index + 1
+    }
+  }
+
+  if (cut < 0) {
+    let space = window.lastIndexOf(` `, STREAM_PAGE_CHARS)
+    cut = (space >= half) ? space : STREAM_PAGE_CHARS
+  }
+
+  return cut
+}
+
+// The stream state of the running interrupt, if it is a stream
+function active_stream() {
+  return (interrupt && interrupt.stream) ? interrupt.stream : null
+}
+
+// Starts showing the stream's current page
+function stream_begin_page() {
+  let st = active_stream()
+  st.page_started = Date.now()
+  st.rendered_text = ``
+  st.shown_count = 0
+  st.advance_scheduled = false
+  next_phase()
+  update_ui()
+  emit(`slide`, { index: st.page, count: null, text: ``, interrupt: true, stream: true })
+  stream_render()
+}
+
+// Batches re-renders while text pours in (plain setTimeout so it also runs in hidden tabs)
+function stream_schedule_render(st) {
+  if (st.render_pending || (active_stream() !== st)) {
+    return
+  }
+
+  st.render_pending = true
+
+  setTimeout(() => {
+    st.render_pending = false
+
+    if (active_stream() === st) {
+      stream_render()
+    }
+  }, 30)
+}
+
+// Redraws the current page with any new text. Chars already shown appear instantly;
+// only new ones animate in, which gives the typing effect.
+function stream_render() {
+  let st = active_stream()
+  let pages = split_stream_pages(st.text)
+  let page_text = pages[st.page] || ``
+
+  // Ended without any text: nothing to show
+  if (st.closed && !pages.length) {
+    finish_interrupt()
+    return
+  }
+
+  if (page_text !== st.rendered_text) {
+    let chars = build_slide_dom({ lines: parse_lines(page_text) })
+    let keep = Math.min(st.shown_count, chars.length)
+
+    for (let i = 0; i < chars.length; i++) {
+      if (i < keep) {
+        chars[i].classList.add(`instant`, `visible`)
+        continue
+      }
+
+      add_timeout(() => {
+        chars[i].classList.add(`visible`)
+      }, (i - keep) * STREAM_STAGGER)
+    }
+
+    st.typing_until = Date.now() + ((chars.length - keep) * STREAM_STAGGER)
+    st.shown_count = chars.length
+    st.rendered_text = page_text
+    current_chars = chars
+  }
+
+  let is_last = st.page >= pages.length - 1
+  let complete = !is_last || st.closed
+
+  if (!complete || st.advance_scheduled) {
+    return
+  }
+
+  st.advance_scheduled = true
+
+  // The final page of a { hold: true } stream waits for next()
+  if (is_last && st.hold) {
+    is_waiting = true
+    update_ui()
+    return
+  }
+
+  // Leave a finished page up long enough to read (from when it started), then move on
+  let read = compute_duration(parse_lines(page_text)) - (Date.now() - st.page_started)
+  let typing = Math.max(0, st.typing_until - Date.now())
+  add_timeout(stream_advance, Math.max(STREAM_MIN_HOLD, read) + typing)
+}
+
+// Moves to the stream's next page, or finishes it after the last one
+function stream_advance() {
+  let st = active_stream()
+  let pages = split_stream_pages(st.text)
+  is_waiting = false
+
+  if (st.page < pages.length - 1) {
+    st.page += 1
+
+    animate_out(current_chars, () => {
+      stream_begin_page()
+    })
+
+    return
+  }
+
+  finish_interrupt()
+}
+
+// next() during a stream: skip ahead once the current page is complete
+function stream_skip() {
+  let st = active_stream()
+
+  if (st.advance_scheduled) {
+    clear_all_timeouts()
+
+    // Reveal everything that was still typing so the exit animates the whole page
+    for (let c of current_chars) {
+      c.classList.add(`visible`)
+    }
+
+    stream_advance()
+  }
+}
+
+// Creates a stream handle; text written to it plays as a live interrupt (see obtext.stream)
+function create_stream(opts = {}) {
+  let st = { text: ``, closed: false, cancelled: false, hold: Boolean(opts.hold), page: 0 }
+  let holder = {}
+
+  let done = new Promise((resolve) => {
+    let item = { stream: st, slides: [], resolve }
+    holder.item = item
+
+    if (interrupt) {
+      interrupt_queue.push(item)
+      return
+    }
+
+    begin_interrupt(item, (is_running && !interrupt) ? current_index : -1)
+  })
+
+  // Appends text (any chunk size, e.g. LLM tokens)
+  function write(chunk) {
+    if (st.closed || st.cancelled) {
+      return
+    }
+
+    st.text += String(chunk)
+    stream_schedule_render(st)
+  }
+
+  // Marks the stream complete; the last page shows for its reading time, then playback resumes
+  function end() {
+    if (st.closed || st.cancelled) {
+      return
+    }
+
+    st.closed = true
+    stream_schedule_render(st)
+  }
+
+  // Stops the stream now (done resolves to false)
+  function cancel() {
+    if (st.cancelled) {
+      return
+    }
+
+    st.cancelled = true
+    holder.item.resolve(false)
+    interrupt_queue = interrupt_queue.filter(i => i !== holder.item)
+
+    if (active_stream() === st) {
+      clear_all_timeouts()
+      is_waiting = false
+      finish_interrupt()
+    }
+  }
+
+  // `done` resolves true once fully shown, false if cancelled or stopped
+  return Object.freeze({ write, end, cancel, done })
+}
+
+// Feeds an async iterable / ReadableStream (strings or bytes, e.g. a fetch body) into a stream
+async function pipe_into_stream(source, handle) {
+  let decoder = new TextDecoder()
+
+  // Turns a chunk into text (fetch bodies give Uint8Array)
+  let to_text = (chunk) => (typeof chunk === `string`) ? chunk : decoder.decode(chunk, { stream: true })
+
+  try {
+    if (source.getReader) {
+      let reader = source.getReader()
+
+      while (true) {
+        let { value, done } = await reader.read()
+
+        if (done) {
+          break
+        }
+
+        handle.write(to_text(value))
+      }
+    }
+    else {
+      for await (let chunk of source) {
+        handle.write(to_text(chunk))
+      }
+    }
+  }
+  finally {
+    handle.end()
+  }
 }
 
 // ---------- Playback controls ----------
@@ -567,6 +1003,7 @@ function start_presentation(delay = 0) {
   hide_cursor()
   hide_toast()
   set_paused(false)
+  is_waiting = false
   is_running = true
   is_done = false
   phase_counter = 0
@@ -588,6 +1025,7 @@ function stop_presentation() {
   clear_all_timeouts()
   cancel_interrupts()
   set_paused(false)
+  is_waiting = false
   is_running = false
   is_done = false
   current_index = -1
@@ -650,14 +1088,17 @@ function sync_pause() {
 
 // Syncs the dock (status, counter, button states) with the playback state
 function update_ui() {
-  let state = is_paused ? `paused` : (is_running ? `running` : (is_done ? `done` : `idle`))
+  let state = is_paused ? `paused` : (is_waiting ? `waiting` : (is_running ? `running` : (is_done ? `done` : `idle`)))
   let shown = (current_index >= 0) ? (current_index + 1) : `–`
   dock_status.dataset.state = state
+  dock_status.title = (state === `waiting`) ? `Waiting for → (next)` : ``
   document.body.classList.toggle(`is-running`, is_running)
-  slide_counter.textContent = shown + ` / ` + get_slides().length
+  slide_counter.textContent = (interrupt && interrupt.stream) ? `live` : (shown + ` / ` + get_slides().length)
   btn_start.disabled = is_running || !slides.length
   btn_stop.disabled = !is_running && !current_chars.length
   btn_restart.disabled = !slides.length
+  btn_prev.disabled = !slides.length
+  btn_next.disabled = !slides.length && !interrupt
 
   if (state !== last_state) {
     last_state = state
@@ -717,6 +1158,19 @@ function set_setting(name, value) {
   if (name === `pause_on_blur`) {
     sync_pause()
   }
+
+  // Turning Manual advance off releases a slide that was only waiting because of it
+  if ((name === `manual`) && !value && is_waiting && !interrupt) {
+    let slide = slides[current_index]
+
+    if (slide && !slide.hold) {
+      end_slide(current_index, current_chars)
+    }
+  }
+
+  if (name === `manual`) {
+    update_editor_meta()
+  }
 }
 
 // Applies settings that affect the page directly and syncs the settings controls
@@ -728,6 +1182,7 @@ function apply_settings() {
 
   document.body.classList.toggle(`no-progress`, !settings.progress)
   document.body.classList.toggle(`uppercase`, settings.uppercase)
+  document.body.classList.toggle(`transparent-bg`, settings.transparent)
   document.documentElement.dataset.font = settings.font
 
   for (let card of font_grid.children) {
@@ -864,6 +1319,10 @@ function close_modal(modal) {
   clearTimeout(modal_focus_timer)
   set_modal_open(modal, false)
 
+  if (modal === editor) {
+    close_slide_pop(false)
+  }
+
   if (modal.contains(document.activeElement)) {
     document.activeElement.blur()
   }
@@ -913,9 +1372,19 @@ function format_seconds(ms) {
 // Updates the slide count and total runtime pills in the editor header
 function update_editor_meta() {
   let parsed = parse_script(editor_input.value)
-  let total = parsed.reduce((acc, s) => acc + s.duration, 0)
+  let timed = parsed.filter(s => !s.hold)
+  let holds = parsed.length - timed.length
+  let total = timed.reduce((acc, s) => acc + s.duration, 0)
   editor_count.textContent = parsed.length + (parsed.length === 1 ? ` slide` : ` slides`)
-  editor_time.textContent = format_seconds(total) + (settings.loop ? ` ↻` : ``)
+
+  if (settings.manual) {
+    editor_time.textContent = `manual →`
+  }
+  else {
+    editor_time.textContent = format_seconds(total) + (holds ? ` + ` + holds + ` hold` + (holds === 1 ? `` : `s`) : ``) + (settings.loop ? ` ↻` : ``)
+  }
+
+  update_tool_status()
 }
 
 // Saves the script, closes the editor and plays it from the top
@@ -934,6 +1403,265 @@ function apply_script() {
   clear_all_timeouts()
   is_running = false
   start_presentation(APPLY_START_DELAY)
+}
+
+// ---------- Editor tools (toolbar + slide popover) ----------
+
+// Separator lines in the editor text, with their positions and timing directive
+function get_separators(text) {
+  return [...text.matchAll(SEPARATOR_REGEX_ALL)].map(m => {
+    return { start: m.index, end: m.index + m[0].length, directive: m[1] || `` }
+  })
+}
+
+// Which slide (0-based chunk) the cursor is in; a cursor on a separator line belongs to the slide above
+function get_cursor_slide(text, pos) {
+  return get_separators(text).filter(s => s.end < pos).length
+}
+
+// The separator line text for a timing directive ("" = auto)
+function separator_line(directive) {
+  return directive ? (`--- ` + directive) : `---`
+}
+
+// Replaces a range of the editor text in a way that keeps Ctrl+Z working, then selects [sel_start, sel_end]
+function replace_range(start, end, text, sel_start, sel_end) {
+  editor_input.focus()
+  editor_input.setSelectionRange(start, end)
+
+  // execCommand keeps the native undo stack; setRangeText is the fallback
+  if (!document.execCommand(`insertText`, false, text)) {
+    editor_input.setRangeText(text, start, end, `end`)
+  }
+
+  editor_input.setSelectionRange(sel_start ?? start + text.length, sel_end ?? start + text.length)
+  update_editor_meta()
+  update_mark_buttons()
+}
+
+// Whether highlighting the current selection would cut a word. Highlights only work on whole
+// words, so the text just outside the (space-trimmed) selection must not be a letter or digit.
+// Selections that are already a highlight (markers inside or right around them) are fine to unwrap.
+function selection_cuts_word() {
+  let value = editor_input.value
+  let start = editor_input.selectionStart
+  let end = editor_input.selectionEnd
+  let sel = value.slice(start, end)
+
+  if (/^[*_~]/.test(sel) || /[*_~]$/.test(sel) || /[*_~]/.test(value[start - 1] || ``)) {
+    return false
+  }
+
+  let core_start = start + (sel.length - sel.trimStart().length)
+  let core_end = end - (sel.length - sel.trimEnd().length)
+
+  if (core_end < core_start) {
+    return false
+  }
+
+  let before = value[core_start - 1] || ``
+  let after = value[core_end] || ``
+  return WORD_CHAR_REGEX.test(before) || WORD_CHAR_REGEX.test(after)
+}
+
+// Enables the highlight buttons only when they would produce a valid whole-word highlight
+function update_mark_buttons() {
+  let cuts = selection_cuts_word()
+
+  for (let btn of editor.querySelectorAll(`[data-mark]`)) {
+    btn.disabled = cuts
+  }
+}
+
+// Wraps the selection in a highlight marker (or unwraps it if it already is). With no selection,
+// inserts a placeholder word inside markers and selects it so you can type over it.
+function wrap_selection(mark) {
+  let value = editor_input.value
+  let start = editor_input.selectionStart
+  let end = editor_input.selectionEnd
+  let sel = value.slice(start, end)
+
+  // Highlights only work on whole words (buttons are disabled in this case anyway)
+  if (selection_cuts_word()) {
+    return
+  }
+
+  if (!sel) {
+    replace_range(start, end, mark + `text` + mark, start + 1, start + 5)
+    return
+  }
+
+  // Already wrapped: markers included in the selection, or right around it
+  if ((sel.length > 2) && sel.startsWith(mark) && sel.endsWith(mark)) {
+    replace_range(start, end, sel.slice(1, -1), start, end - 2)
+    return
+  }
+
+  if ((value[start - 1] === mark) && (value[end] === mark)) {
+    replace_range(start - 1, end + 1, sel, start - 1, end - 1)
+    return
+  }
+
+  // Markers must hug the text, so keep surrounding spaces outside; wrap each line separately
+  let wrapped = sel.split(`\n`).map(line => {
+    let core = line.trim()
+
+    if (!core) {
+      return line
+    }
+
+    let lead = line.slice(0, line.indexOf(core))
+    let tail = line.slice(lead.length + core.length)
+    return lead + mark + core + mark + tail
+  }).join(`\n`)
+
+  replace_range(start, end, wrapped, start, start + wrapped.length)
+}
+
+// Sets the timing of slide `k` by rewriting the separator after it (adding one if it's the last slide)
+function set_slide_timing(k, directive) {
+  let value = editor_input.value
+  let sep = get_separators(value)[k]
+  let line = separator_line(directive)
+
+  if (sep) {
+    replace_range(sep.start, sep.end, line)
+    return
+  }
+
+  // Last slide with auto timing needs no trailing separator
+  if (!directive) {
+    return
+  }
+
+  let prefix = (!value || value.endsWith(`\n`)) ? `` : `\n`
+  replace_range(value.length, value.length, prefix + line)
+}
+
+// Inserts a new slide after slide `k` with its own timing, and selects its text for typing
+function insert_slide_after(k, text, directive) {
+  let value = editor_input.value
+  let sep = get_separators(value)[k]
+  let body = text.trim() || `New slide`
+
+  // Between slides: keep slide k's separator, then the new slide and its own separator
+  if (sep) {
+    let insert = `\n` + body + `\n` + separator_line(directive)
+    let body_start = sep.end + 1
+    replace_range(sep.end, sep.end, insert, body_start, body_start + body.length)
+    return
+  }
+
+  // After the last slide
+  let prefix = value.trim() ? ((value.endsWith(`\n`) ? `` : `\n`) + `---\n`) : ``
+  let insert = prefix + body + (directive ? (`\n` + separator_line(directive)) : ``)
+  let body_start = value.length + prefix.length
+  replace_range(value.length, value.length, insert, body_start, body_start + body.length)
+}
+
+// Shows which slide the cursor is in and its timing, under the toolbar
+function update_tool_status() {
+  let value = editor_input.value
+  let k = get_cursor_slide(value, editor_input.selectionStart)
+  let sep = get_separators(value)[k]
+  let directive = sep ? sep.directive : ``
+  let timing = (directive === `hold`) ? `waits for →` : (directive || `auto`)
+  tool_status.textContent = `Slide ` + (k + 1) + ` · ` + timing
+}
+
+// Opens the slide popover: "new" inserts a slide after the cursor's, "timing" edits the cursor's slide
+function open_slide_pop(mode) {
+  let value = editor_input.value
+  let k = get_cursor_slide(value, editor_input.selectionStart)
+  let sep = get_separators(value)[k]
+  let directive = (mode === `timing`) && sep ? sep.directive : ``
+  let choice = (directive === `hold`) ? `hold` : (directive ? `seconds` : `auto`)
+  slide_pop_mode = mode
+  slide_pop.dataset.mode = mode
+  slide_pop_title.textContent = (mode === `new`) ? `New slide after slide ` + (k + 1) : `Timing of slide ` + (k + 1)
+  btn_slide_pop_ok.textContent = (mode === `new`) ? `Insert slide` : `Set timing`
+  slide_pop_text.value = ``
+  slide_pop_seconds.value = directive && (directive !== `hold`) ? parseFloat(directive) : 5
+  slide_pop.querySelector(`input[name="slide_timing"][value="${choice}"]`).checked = true
+  slide_pop.classList.add(`open`)
+
+  setTimeout(() => {
+    ((mode === `new`) ? slide_pop_text : slide_pop.querySelector(`input[name="slide_timing"]:checked`)).focus()
+  }, 50)
+}
+
+// Hides the slide popover and returns focus to the script
+function close_slide_pop(refocus = true) {
+  if (!slide_pop.classList.contains(`open`)) {
+    return
+  }
+
+  slide_pop.classList.remove(`open`)
+  slide_pop_mode = ``
+
+  if (refocus) {
+    editor_input.focus()
+  }
+}
+
+// Applies the popover: builds the directive from the chosen timing and inserts / updates the slide
+function confirm_slide_pop() {
+  let choice = slide_pop.querySelector(`input[name="slide_timing"]:checked`).value
+  let seconds = Math.max(0.5, parseFloat(slide_pop_seconds.value) || 5)
+  let directive = (choice === `hold`) ? `hold` : ((choice === `seconds`) ? (+seconds.toFixed(2) + `s`) : ``)
+  let k = get_cursor_slide(editor_input.value, editor_input.selectionStart)
+  let mode = slide_pop_mode
+  close_slide_pop()
+
+  if (mode === `new`) {
+    insert_slide_after(k, slide_pop_text.value, directive)
+  }
+  else {
+    set_slide_timing(k, directive)
+  }
+}
+
+// Keys inside the popover: Enter confirms, Escape closes (without closing the editor)
+function on_slide_pop_keydown(e) {
+  if (e.key === `Enter`) {
+    e.preventDefault()
+    confirm_slide_pop()
+  }
+  else if (e.key === `Escape`) {
+    e.preventDefault()
+    e.stopPropagation()
+    close_slide_pop()
+  }
+}
+
+// Wires the toolbar buttons and the popover
+function bind_editor_tools() {
+  for (let btn of editor.querySelectorAll(`[data-mark]`)) {
+    btn.addEventListener(`mousedown`, (e) => e.preventDefault())
+    bind_button(btn, () => wrap_selection(btn.dataset.mark))
+  }
+
+  bind_button(btn_timing, () => open_slide_pop(`timing`))
+  bind_button(btn_new_slide, () => open_slide_pop(`new`))
+  bind_button(btn_slide_pop_ok, confirm_slide_pop)
+  bind_button(btn_slide_pop_cancel, () => close_slide_pop())
+  slide_pop.addEventListener(`keydown`, on_slide_pop_keydown)
+
+  // Typing seconds picks the "seconds" option
+  slide_pop_seconds.addEventListener(`input`, () => {
+    slide_pop.querySelector(`input[name="slide_timing"][value="seconds"]`).checked = true
+  })
+
+  for (let ev of [`keyup`, `click`, `select`]) {
+    editor_input.addEventListener(ev, update_tool_status)
+  }
+
+  // Selection changes (mouse drags, shift+arrows, programmatic) decide if highlighting is allowed
+  document.addEventListener(`selectionchange`, () => {
+    if (document.activeElement === editor_input) {
+      update_mark_buttons()
+    }
+  })
 }
 
 // ---------- Intro (points at the dock on load) ----------
@@ -990,7 +1718,7 @@ function bind_button(btn, fn) {
   })
 }
 
-// Keys inside the editor textarea: Ctrl+Enter applies, Escape closes
+// Keys inside the editor textarea: Ctrl+Enter applies, Escape closes (the popover first)
 function on_editor_keydown(e) {
   if ((e.ctrlKey || e.metaKey) && (e.key === `Enter`)) {
     e.preventDefault()
@@ -998,13 +1726,20 @@ function on_editor_keydown(e) {
   }
   else if (e.key === `Escape`) {
     e.preventDefault()
+
+    if (slide_pop.classList.contains(`open`)) {
+      close_slide_pop()
+      return
+    }
+
     close_modal(editor)
   }
 }
 
 // Global keyboard shortcuts
 function on_keydown(e) {
-  if (e.target === editor_input) {
+  // Typing in the editor or popover; synthetic events can target window, which isn't a Node
+  if ((e.target === editor_input) || ((e.target instanceof Node) && slide_pop.contains(e.target))) {
     return
   }
 
@@ -1032,7 +1767,16 @@ function on_keydown(e) {
     return
   }
 
-  if (e.code === `Space`) {
+  // Next / previous: arrows, plus PageDown / PageUp which presenter clickers send
+  if ((e.code === `ArrowRight`) || (e.code === `PageDown`)) {
+    e.preventDefault()
+    next_slide()
+  }
+  else if ((e.code === `ArrowLeft`) || (e.code === `PageUp`)) {
+    e.preventDefault()
+    prev_slide()
+  }
+  else if (e.code === `Space`) {
     e.preventDefault()
     toggle_presentation()
   }
@@ -1069,7 +1813,9 @@ function get_state() {
   return {
     running: is_running,
     paused: is_paused,
+    waiting: is_waiting,
     done: is_done,
+    streaming: Boolean(active_stream()),
     interrupting: Boolean(interrupt),
     queued: interrupt_queue.length,
     index: current_index,
@@ -1081,6 +1827,7 @@ function get_state() {
 
 // Shows text right away on top of the playlist, which resumes afterwards.
 // Calls made while one is showing are queued. Resolves true once shown, false if cancelled.
+// opts.duration (ms) overrides every slide's time; opts.hold makes every slide wait for next().
 function api_show(text, opts = {}) {
   let list = parse_script(String(text))
 
@@ -1088,9 +1835,13 @@ function api_show(text, opts = {}) {
     return Promise.resolve(false)
   }
 
-  if (opts.duration) {
-    for (let slide of list) {
-      slide.duration = Math.max(500, Number(opts.duration))
+  for (let slide of list) {
+    if (opts.duration) {
+      slide.duration = Math.max(MIN_SLIDE_MS, Number(opts.duration))
+    }
+
+    if (opts.hold) {
+      slide.hold = true
     }
   }
 
@@ -1127,6 +1878,20 @@ function api_set_script(text, opts = {}) {
   start_presentation()
 }
 
+// Starts a live stream: obtext.stream({ hold }) returns { write, end, cancel, done }.
+// obtext.stream(source, { hold }) also pipes an async iterable / ReadableStream into it.
+function api_stream(source, opts) {
+  let is_source = source && (source.getReader || source[Symbol.asyncIterator])
+
+  if (!is_source) {
+    return create_stream(source || {})
+  }
+
+  let handle = create_stream(opts || {})
+  pipe_into_stream(source, handle)
+  return handle
+}
+
 // Switches theme; throws on unknown ids so typos are obvious in the console
 function api_set_theme(id) {
   if (!THEMES.some(t => t.id === id)) {
@@ -1136,7 +1901,7 @@ function api_set_theme(id) {
   set_theme(id)
 }
 
-// Changes a setting (loop, pace, progress, pause_on_blur, font, uppercase) with validation
+// Changes a setting (see SETTINGS) with validation
 function api_set(name, value) {
   if (!(name in SETTINGS)) {
     throw new Error(`Unknown setting "${name}". Available: ` + Object.keys(SETTINGS).join(`, `))
@@ -1180,18 +1945,23 @@ function api_help() {
   console.log([
     `OBText API (v${API_VERSION})`,
     ``,
-    `obtext.show(text, { duration })     Show text now (interrupts, then the playlist resumes). Queued. Returns a Promise.`,
+    `obtext.show(text, { duration, hold })   Show text now (interrupts, then the playlist resumes). Queued. Returns a Promise.`,
+    `obtext.stream({ hold })             Live text: returns { write(text), end(), cancel(), done }. Types in as it arrives,`,
+    `                                    pages itself when long. obtext.stream(readable_or_async_iterable) pipes a source.`,
     `obtext.set_script(text, { play, save })   Replace the playlist. play defaults to true, save to false.`,
     `obtext.get_script()                 Current playlist text`,
     `obtext.play() / stop() / restart()  Playback`,
+    `obtext.next() / prev()              Step slides (next also releases a waiting slide)`,
     `obtext.set_theme(id) / themes()     ` + THEMES.map(t => t.id).join(`, `),
     `obtext.fonts()                      Font ids for obtext.set("font", id)`,
-    `obtext.set(name, value) / get(name) loop, pace (relaxed|normal|quick), progress, pause_on_blur, uppercase,`,
+    `obtext.set(name, value) / get(name) loop, manual, pace (relaxed|normal|quick), progress, transparent,`,
+    `                                    pause_on_blur, uppercase,`,
     `                                    font (` + FONTS.map(f => f.id).join(`|`) + `)`,
     `obtext.state()                      Playback state snapshot`,
     `obtext.on(event, fn)                "slide" | "end" | "state"; returns an unsubscribe function`,
     ``,
-    `Text uses the editor syntax: --- between slides, *cyan* _pink_ ~green~ highlights.`,
+    `Text uses the editor syntax: --- between slides (--- 5s / --- hold set the slide above's timing),`,
+    `*cyan* _pink_ ~green~ highlights.`,
     `Example: obtext.show("Build *passed* ✅", { duration: 4000 })`
   ].join(`\n`))
 }
@@ -1200,11 +1970,14 @@ function api_help() {
 let api = Object.freeze({
   version: API_VERSION,
   show: api_show,
+  stream: api_stream,
   set_script: api_set_script,
   get_script: () => applied_script,
   play: () => start_presentation(),
   stop: stop_presentation,
   restart: restart_presentation,
+  next: next_slide,
+  prev: prev_slide,
   set_theme: api_set_theme,
   themes: () => THEMES.map(t => t.id),
   fonts: () => FONTS.map(f => f.id),
@@ -1222,6 +1995,8 @@ bind_button(btn_settings, () => toggle_modal(settings_modal, open_settings))
 bind_button(btn_start, start_presentation)
 bind_button(btn_stop, stop_presentation)
 bind_button(btn_restart, restart_presentation)
+bind_button(btn_prev, prev_slide)
+bind_button(btn_next, next_slide)
 bind_button(btn_apply, apply_script)
 bind_button(btn_editor_close, () => close_modal(editor))
 bind_button(btn_settings_close, () => close_modal(settings_modal))
@@ -1235,6 +2010,8 @@ window.addEventListener(`mousemove`, on_mouse_activity)
 document.addEventListener(`visibilitychange`, sync_pause)
 window.addEventListener(`focus`, sync_pause)
 load_settings()
+document.body.classList.toggle(`in-obs`, Boolean(window.obsstudio))
+bind_editor_tools()
 create_particles()
 build_theme_grid()
 build_font_grid()

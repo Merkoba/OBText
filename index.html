@@ -48,6 +48,13 @@
     <!-- Subtle control dock -->
     <nav class="dock" id="dock" aria-label="Presentation controls">
         <div class="dock-row">
+            <button class="dock-btn dock-btn-step" id="btn_prev" title="Previous slide (←)" aria-label="Previous slide">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M15 6l-6 6 6 6" />
+                </svg>
+            </button>
+
             <button class="dock-btn dock-btn-start" id="btn_start" title="Start (Space)" aria-label="Start">
                 <svg viewBox="0 0 24 24" fill="currentColor">
                     <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
@@ -57,6 +64,13 @@
             <button class="dock-btn dock-btn-stop" id="btn_stop" title="Stop (Space)" aria-label="Stop">
                 <svg viewBox="0 0 24 24" fill="currentColor">
                     <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                </svg>
+            </button>
+
+            <button class="dock-btn dock-btn-step" id="btn_next" title="Next slide (→)" aria-label="Next slide">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M9 6l6 6-6 6" />
                 </svg>
             </button>
 
@@ -136,12 +150,74 @@
         </header>
 
         <div class="editor-body">
+            <div class="editor-toolbar" role="toolbar" aria-label="Formatting">
+                <button class="tool tool-mark c-cyan" data-mark="*" title="Cyan highlight (wraps the selection in *)">
+                    <i></i>Cyan
+                </button>
+                <button class="tool tool-mark c-pink" data-mark="_" title="Pink highlight (wraps the selection in _)">
+                    <i></i>Pink
+                </button>
+                <button class="tool tool-mark c-green" data-mark="~" title="Green highlight (wraps the selection in ~)">
+                    <i></i>Green
+                </button>
+
+                <span class="tool-sep"></span>
+
+                <button class="tool" id="btn_timing" title="Set how long the slide under the cursor stays up">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="13" r="8" />
+                        <path d="M12 9v4l2.5 2.5" />
+                        <path d="M10 2h4" />
+                    </svg>
+                    Timing
+                </button>
+                <button class="tool" id="btn_new_slide" title="Insert a new slide after the one under the cursor">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    New slide
+                </button>
+
+                <span class="tool-status" id="tool_status">Slide 1 · auto</span>
+            </div>
+
             <textarea id="editor_input" spellcheck="false" placeholder="hello world&#10;---&#10;this is a test"></textarea>
+
+            <!-- Slide wizard: new slide / timing of the current slide -->
+            <div class="slide-pop" id="slide_pop" role="dialog" aria-labelledby="slide_pop_title">
+                <span class="slide-pop-title" id="slide_pop_title">New slide</span>
+
+                <input class="slide-pop-text" id="slide_pop_text" type="text" placeholder="Slide text (optional)"
+                    autocomplete="off">
+
+                <div class="slide-pop-options" role="radiogroup" aria-label="Timing">
+                    <label class="slide-pop-option">
+                        <input type="radio" name="slide_timing" value="auto">
+                        <span><b>Auto</b> based on how much text there is</span>
+                    </label>
+                    <label class="slide-pop-option">
+                        <input type="radio" name="slide_timing" value="seconds">
+                        <span><b>Fixed</b> <input class="slide-pop-seconds" id="slide_pop_seconds" type="number"
+                                min="0.5" step="0.5" value="5"> seconds</span>
+                    </label>
+                    <label class="slide-pop-option">
+                        <input type="radio" name="slide_timing" value="hold">
+                        <span><b>Wait</b> until you press <kbd>→</kbd></span>
+                    </label>
+                </div>
+
+                <div class="slide-pop-actions">
+                    <button class="slide-pop-cancel" id="btn_slide_pop_cancel">Cancel</button>
+                    <button class="slide-pop-ok" id="btn_slide_pop_ok">Insert slide</button>
+                </div>
+            </div>
         </div>
 
         <footer class="editor-foot">
             <div class="editor-hint">
-                <span>Separate slides with <code>---</code></span>
+                <span>Slides: <code>---</code> auto, <code>--- 5s</code> fixed, <code>--- hold</code> wait for
+                    <kbd>→</kbd></span>
                 <span class="hint-dot"></span>
                 <span>Highlight <code class="c-cyan">*cyan*</code> <code class="c-pink">_pink_</code> <code
                         class="c-green">~green~</code></span>
@@ -202,6 +278,14 @@
 
             <div class="setting-row">
                 <div class="setting-text">
+                    <span class="setting-name">Manual advance <kbd>→</kbd></span>
+                    <span class="setting-desc">Every slide waits until you press → (or a presenter clicker)</span>
+                </div>
+                <button class="switch" role="switch" data-setting="manual" aria-label="Manual advance"></button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-text">
                     <span class="setting-name">Reading pace</span>
                     <span class="setting-desc">How long each slide stays up</span>
                 </div>
@@ -214,20 +298,34 @@
 
             <div class="setting-row">
                 <div class="setting-text">
-                    <span class="setting-name">Progress bar</span>
-                    <span class="setting-desc">Thin timer line under the text</span>
-                </div>
-                <button class="switch" role="switch" data-setting="progress" aria-label="Progress bar"></button>
-            </div>
-
-            <div class="setting-row">
-                <div class="setting-text">
                     <span class="setting-name">Pause when window loses focus</span>
                     <span class="setting-desc">Holds after the current slide until you're back. Turn off for OBS
                         Browser Sources, which lose focus after "Interact".</span>
                 </div>
                 <button class="switch" role="switch" data-setting="pause_on_blur"
                     aria-label="Pause when window loses focus"></button>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2 class="settings-label">Output</h2>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Transparent background</span>
+                    <span class="setting-desc">Only the text card is drawn, so an OBS Browser Source shows your video
+                        behind it. Shown as a checkerboard in a normal browser.</span>
+                </div>
+                <button class="switch" role="switch" data-setting="transparent"
+                    aria-label="Transparent background"></button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Progress bar</span>
+                    <span class="setting-desc">Thin timer line under the text</span>
+                </div>
+                <button class="switch" role="switch" data-setting="progress" aria-label="Progress bar"></button>
             </div>
         </div>
 
@@ -270,13 +368,13 @@
         <ol class="info-steps">
             <li>
                 <span class="info-step-num">1</span>
-                <div><b>Write</b> your slides in the editor. Put <code>---</code> between slides and highlight words
-                    with <code class="c-cyan">*this*</code> <code class="c-pink">_this_</code>
-                    <code class="c-green">~this~</code>.</div>
+                <div><b>Write</b> your slides in the editor. The toolbar adds highlights (<code class="c-cyan">*this*</code>
+                    <code class="c-pink">_this_</code> <code class="c-green">~this~</code>), new slides and timing
+                    (auto, fixed seconds, or wait for <kbd>→</kbd>).</div>
             </li>
             <li>
                 <span class="info-step-num">2</span>
-                <div><b>Style</b> it in settings: pick a theme, turn on loop, set the reading pace.</div>
+                <div><b>Style</b> it in settings: pick a theme and font, turn on loop or manual advance.</div>
             </li>
             <li>
                 <span class="info-step-num">3</span>
@@ -296,6 +394,10 @@
             <pre class="info-code"><span class="c-dim">// show something now; the playlist resumes after</span>
 obtext.show(<span class="c-str">"Build *passed* ✅"</span>)
 
+<span class="c-dim">// live text (e.g. an LLM reply) typed in as it arrives</span>
+<span class="c-kw">let</span> s = obtext.stream()
+s.write(<span class="c-str">"Hello "</span>); s.write(<span class="c-str">"world"</span>); s.end()
+
 <span class="c-dim">// replace the playlist</span>
 obtext.set_script(<span class="c-str">"Hello\n---\nWorld"</span>)
 
@@ -307,6 +409,7 @@ obtext.help()  <span class="c-dim">// everything else</span></pre>
 
         <div class="info-keys">
             <span><kbd>Space</kbd> play / stop</span>
+            <span><kbd>←</kbd> <kbd>→</kbd> prev / next</span>
             <span><kbd>R</kbd> restart</span>
             <span><kbd>E</kbd> editor</span>
             <span><kbd>L</kbd> loop</span>

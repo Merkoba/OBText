@@ -604,6 +604,11 @@ body {
     text-shadow: var(--char-shadow);
 }
 
+/* Streamed text: chars that were already on screen are redrawn without animating again */
+.char.instant {
+    transition: none;
+}
+
 .char.exit {
     opacity: 0;
     transform: var(--out-to);
@@ -1089,6 +1094,10 @@ body.intro .dock-edit {
     --accent: var(--neon-cyan);
 }
 
+.dock-btn-step {
+    --accent: #b98bff;
+}
+
 .dock-btn-settings {
     --accent: #ff9ff3;
 }
@@ -1143,6 +1152,12 @@ body.intro .dock-edit {
 .dock-status[data-state="running"] .dock-dot {
     background: var(--neon-green);
     box-shadow: 0 0 8px var(--neon-green);
+    animation: dot-pulse 1.4s ease-in-out infinite;
+}
+
+.dock-status[data-state="waiting"] .dock-dot {
+    background: #b98bff;
+    box-shadow: 0 0 8px #b98bff;
     animation: dot-pulse 1.4s ease-in-out infinite;
 }
 
@@ -1319,9 +1334,264 @@ body.intro .dock-edit {
 }
 
 .editor-body {
+    position: relative;
     flex: 1;
     min-height: 0;
     display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Formatting toolbar */
+.editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.035);
+    color: rgba(255, 255, 255, 0.75);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.tool svg {
+    width: 14px;
+    height: 14px;
+}
+
+.tool:hover,
+.tool:focus-visible {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.tool:active {
+    transform: scale(0.96);
+}
+
+/* Highlight buttons disable themselves when the selection would cut a word */
+.tool:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Highlight buttons show their colour as a small swatch */
+.tool-mark i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+}
+
+.tool-mark.c-cyan {
+    color: var(--neon-cyan);
+}
+
+.tool-mark.c-pink {
+    color: var(--neon-pink);
+}
+
+.tool-mark.c-green {
+    color: var(--neon-green);
+}
+
+.tool-sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.tool-status {
+    margin-left: auto;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.4);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Slide wizard popover (new slide / timing) */
+.slide-pop {
+    position: absolute;
+    top: 40px;
+    left: 0;
+    z-index: 5;
+    width: min(360px, 100%);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 14px;
+    background: #14141e;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+    transition:
+        opacity 0.18s ease,
+        transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0s linear 0.18s;
+}
+
+.slide-pop.open {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition:
+        opacity 0.18s ease,
+        transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0s;
+}
+
+.slide-pop-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.slide-pop-text,
+.slide-pop-seconds {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 13px;
+    color: #e6e9f2;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    outline: none;
+    user-select: text;
+}
+
+.slide-pop-text {
+    padding: 8px 10px;
+}
+
+/* The text field only matters when inserting a new slide */
+.slide-pop[data-mode="timing"] .slide-pop-text {
+    display: none;
+}
+
+.slide-pop-seconds {
+    width: 52px;
+    padding: 2px 6px;
+    margin: 0 4px;
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.slide-pop-seconds::-webkit-inner-spin-button,
+.slide-pop-seconds::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.slide-pop-text:focus,
+.slide-pop-seconds:focus {
+    border-color: rgba(0, 229, 255, 0.4);
+}
+
+.slide-pop-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.slide-pop-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.65);
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.slide-pop-option:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.slide-pop-option:has(input:checked) {
+    background: rgba(0, 229, 255, 0.07);
+    color: #ffffff;
+}
+
+.slide-pop-option b {
+    font-weight: 500;
+    color: #ffffff;
+    margin-right: 4px;
+}
+
+.slide-pop-option input[type="radio"] {
+    accent-color: var(--neon-cyan);
+}
+
+.slide-pop-option kbd {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.slide-pop-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.slide-pop-cancel,
+.slide-pop-ok {
+    padding: 7px 14px;
+    border: none;
+    border-radius: 9px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+}
+
+.slide-pop-cancel {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.slide-pop-cancel:hover,
+.slide-pop-cancel:focus-visible {
+    color: #ffffff;
+}
+
+.slide-pop-ok {
+    color: #03130c;
+    background: linear-gradient(135deg, var(--neon-cyan), var(--neon-green));
+}
+
+.slide-pop-ok:focus-visible {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
 }
 
 #editor_input {
@@ -2120,6 +2390,33 @@ body.is-paused *::after {
     color: rgba(255, 255, 255, 0.35);
 }
 
+.info-code .c-kw {
+    color: #b98bff;
+}
+
 .info-code .c-str {
     color: var(--neon-green);
+}
+
+/* =========================================================
+   Transparent background (Output setting)
+   ========================================================= */
+
+/* Only the stage card / text is drawn; OBS composites the page over whatever is below */
+body.transparent-bg {
+    background: transparent;
+}
+
+body.transparent-bg .ambient-bg,
+body.transparent-bg .grid-overlay,
+body.transparent-bg .particles,
+body.transparent-bg .vignette,
+body.transparent-bg .scanlines {
+    display: none;
+}
+
+/* In a normal browser, show a checkerboard so it's obvious the background is see-through */
+body.transparent-bg:not(.in-obs) {
+    background:
+        repeating-conic-gradient(#1b1b22 0% 25%, #121217 0% 50%) 0 0 / 28px 28px;
 }

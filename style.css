@@ -782,8 +782,8 @@ body.is-running:not(.mouse-active) * {
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, 0.05);
-    opacity: 0.14;
-    transform: translateY(0);
+    opacity: 0;
+    transform: translateY(-6px);
     transition:
         opacity 0.5s ease,
         transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
@@ -792,23 +792,15 @@ body.is-running:not(.mouse-active) * {
         box-shadow 0.5s ease;
 }
 
-/* Hiding while playing is instant (no fade) so a recording never catches a half-visible dock */
-body.is-running .dock {
-    opacity: 0;
-    transform: translateY(-6px);
-    transition: none;
-}
-
-/* While playing with an idle mouse, hide the dock even if the pointer rests on it */
+/* The dock only shows while the mouse is moving (and for the load-time intro); once the mouse
+   goes idle it disappears completely, playing or not, so a capture never shows it.
+   While playing it hides instantly (no fade) so a recording never catches it half-visible. */
 body.is-running:not(.mouse-active) .dock {
-    opacity: 0;
-    transform: translateY(-6px);
     transition: none;
 }
 
-/* Showing it again on mouse movement can still fade in */
-body.is-running.mouse-active .dock {
-    opacity: 0.12;
+body.mouse-active .dock {
+    opacity: 0.14;
     transform: translateY(0);
     transition:
         opacity 0.3s ease,
@@ -818,9 +810,8 @@ body.is-running.mouse-active .dock {
         box-shadow 0.3s ease;
 }
 
-.dock:hover,
-body.is-running .dock:hover,
-.dock:focus-within {
+body.mouse-active .dock:hover,
+body.mouse-active .dock:focus-within {
     opacity: 1;
     transform: translateY(0);
     background: rgba(12, 12, 20, 0.6);
@@ -845,6 +836,7 @@ body.is-running .dock:hover,
 
 body.intro .dock {
     opacity: 1;
+    transform: translateY(0);
     background: rgba(12, 12, 20, 0.6);
     border-color: rgba(0, 229, 255, 0.35);
     box-shadow: 0 0 30px rgba(0, 229, 255, 0.18), 0 12px 40px rgba(0, 0, 0, 0.55);

@@ -246,12 +246,15 @@ function cancel_interrupts() {
 
 // Starts playback from slide 1 (opens the editor if there is nothing to play).
 // `delay` is the minimum ms before slide 1 appears; the old slide's exit plays during it.
-function start_presentation(delay = 0) {
+// `keep_intro` leaves the load-time dock hint up (autoplay on load), instead of ending it.
+function start_presentation(delay = 0, keep_intro = false) {
   if (is_running) {
     return
   }
 
-  end_intro()
+  if (!keep_intro) {
+    end_intro()
+  }
 
   if (!slides.length) {
     open_editor()

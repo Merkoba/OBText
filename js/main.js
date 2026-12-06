@@ -37,6 +37,12 @@ load_script(editor_input.value)
 init_decks()
 update_ui()
 begin_intro()
+
+// Autoplay on load (nothing to play just leaves the stage empty, rather than popping the editor open)
+if (slides.length) {
+  start_presentation(APPLY_START_DELAY, true)
+}
+
 window.obtext = api
 emit(`ready`, get_state())
 console.info(`%cOBText%c is scriptable: run obtext.help()`, `color:#00e5ff;font-weight:bold`, ``)

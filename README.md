@@ -45,7 +45,7 @@ python3 -m http.server 8080
    - **Height**: `1080` (or `720`)
    - **FPS**: `60`
 3. Check **Shutdown source when not visible** (recommended).
-4. Interact with the source by right-clicking it in OBS and selecting **Interact** to open the editor or start/stop playback.
+4. It starts playing as soon as it loads. To open the editor or stop / restart playback, right-click the source in OBS and select **Interact**.
 5. Optional: turn on **Transparent background** in Settings so only the text card is drawn over your scene (OBS Browser Sources support transparency; in a normal browser it's shown as a checkerboard). Pick the **Mono** theme too if you want just the text, without the card.
 6. Optional: to have a source always open a certain [deck](#-decks), add this line to its **Custom CSS** box (in the Browser Source properties):
 
@@ -165,13 +165,13 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
-| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, transparent background and progress bar (remembered between sessions, or saved with the open deck) |
+| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, transparent background and progress bar (off by default). Remembered between sessions, or saved with the open deck |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
-| **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation |
+| **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation (it starts by itself when the page loads) |
 | **Next slide** | › | <kbd>→</kbd> / <kbd>PageDown</kbd> | Skips ahead now, or releases a waiting slide |
 | **Previous slide** | ‹ | <kbd>←</kbd> / <kbd>PageUp</kbd> | Goes back one slide |
 | **Restart** | 🔄 | <kbd>R</kbd> | Restarts presentation from slide 1 |
-| **Loop** | — | <kbd>L</kbd> | Toggles loop mode: after the last slide, playback restarts from slide 1 (also in Settings) |
+| **Loop** | — | <kbd>L</kbd> | Toggles loop mode (on by default): after the last slide, playback restarts from slide 1. Turn it off to stop on the last slide, e.g. for a one-off recording (also in Settings) |
 | **Theme** | — | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> | Cycles themes forward / back (also in Settings) |
 | **About** | — | <kbd>I</kbd> | Shows what OBText is and how to use it (also linked from Settings) |
 | **Apply & Play** | — | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Applies the script (saving it in Scratch), closes the editor and plays it from slide 1 |
@@ -179,10 +179,10 @@ The subtle control dock lives in the **top-right corner**:
 | **Close Editor** | ✕ | <kbd>Esc</kbd> | Closes the slide editor |
 
 ### Ghost Dock & Mouse Auto-Hide
-- **Idle**: The dock sits at a faint, non-intrusive 14% opacity.
-- **Running**: The dock and mouse cursor fade to **0% opacity** so OBS recordings capture only the animated card.
-- **Waking Dock**: Moving the mouse during playback momentarily reveals the dock at low opacity so you can pause or restart on demand.
+- **Hidden by default**: The dock only appears while the mouse moves (faint, fully visible on hover). About two seconds after the mouse stops it disappears completely, playing or not, so a capture never shows it.
+- **Running**: The mouse cursor hides too, so OBS recordings capture only the animated card.
 - **Instant Hide**: Starting playback hides the dock, cursor and any hints instantly (no fade), so a recording that's already rolling never catches them.
+- **Load-time hint**: In a normal browser the dock lights up for a few seconds on load to show where the controls are. Inside OBS this is skipped, since it would show on air.
 
 ---
 

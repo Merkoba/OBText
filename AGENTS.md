@@ -117,3 +117,7 @@ If something changed and the readme must be updated then do that.
 ## Version Bump
 
 If I ask you to bump the version then update files like flake.nix, pyproject.toml, and manifest.json
+
+## Tests
+
+Don't run browser tests.

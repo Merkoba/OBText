@@ -50,8 +50,8 @@ let PACES = {
 
 // Persisted settings: name -> { storage key, default }
 let SETTINGS = {
-  loop: { key: `obtext_loop`, value: false },
-  progress: { key: `obtext_progress`, value: true },
+  loop: { key: `obtext_loop`, value: true },
+  progress: { key: `obtext_progress`, value: false },
   pace: { key: `obtext_pace`, value: `normal` },
   font: { key: `obtext_font`, value: `sans` },
   uppercase: { key: `obtext_uppercase`, value: false },

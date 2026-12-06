@@ -2,8 +2,14 @@
 
 // ---------- Intro (points at the dock on load) ----------
 
-// Highlights the dock and shows the "controls are up here" hint for a few seconds
+// Highlights the dock and shows the "controls are up here" hint for a few seconds.
+// Skipped inside OBS, where it would show on air every time the source loads.
 function begin_intro() {
+  if (window.obsstudio) {
+    end_intro()
+    return
+  }
+
   // Wait two frames so the hint's transition actually plays
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {

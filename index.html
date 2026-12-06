@@ -338,6 +338,14 @@
                     <button role="radio" data-pace="quick">Quick</button>
                 </div>
             </div>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">Restart when live</span>
+                    <span class="setting-desc">In OBS: start over from slide 1 each time this source goes on air</span>
+                </div>
+                <button class="switch" role="switch" data-setting="live_restart" aria-label="Restart when live"></button>
+            </div>
         </div>
 
         <div class="settings-section">
@@ -359,6 +367,28 @@
                     <span class="setting-desc">Thin timer line under the text</span>
                 </div>
                 <button class="switch" role="switch" data-setting="progress" aria-label="Progress bar"></button>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2 class="settings-label">Remote control</h2>
+
+            <div class="setting-row">
+                <div class="setting-text">
+                    <span class="setting-name">OBText Remote</span>
+                    <span class="setting-desc">Control this page from <b>control.html</b> (e.g. an OBS custom dock)
+                        through OBS's WebSocket server (Tools → WebSocket Server Settings). Shared by every OBText
+                        source in OBS.</span>
+                </div>
+                <button class="switch" role="switch" id="remote_switch" aria-label="OBText Remote"></button>
+            </div>
+
+            <div class="setting-row remote-fields">
+                <input class="slide-pop-text remote-input" id="remote_url" type="text" spellcheck="false"
+                    autocomplete="off" placeholder="ws://127.0.0.1:4455" aria-label="WebSocket server address">
+                <input class="slide-pop-text remote-input" id="remote_password" type="password" autocomplete="off"
+                    placeholder="Password" aria-label="WebSocket server password">
+                <span class="remote-state" id="remote_state" data-status="off">Off</span>
             </div>
         </div>
 
@@ -461,6 +491,7 @@ obtext.help()  <span class="c-dim">// everything else</span></pre>
     <script src="js/config.js"></script>
     <script src="js/state.js"></script>
     <script src="js/utils.js"></script>
+    <script src="js/obsws.js"></script>
     <script src="js/parse.js"></script>
     <script src="js/render.js"></script>
     <script src="js/playback.js"></script>
@@ -469,6 +500,8 @@ obtext.help()  <span class="c-dim">// everything else</span></pre>
     <script src="js/modals.js"></script>
     <script src="js/decks.js"></script>
     <script src="js/editor_tools.js"></script>
+    <script src="js/remote.js"></script>
+    <script src="js/obs.js"></script>
     <script src="js/input.js"></script>
     <script src="js/api.js"></script>
     <script src="js/main.js"></script>

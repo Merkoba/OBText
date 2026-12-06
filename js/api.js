@@ -190,7 +190,7 @@ function api_help() {
     `obtext.next() / prev()              Step slides (next also releases a waiting slide)`,
     `obtext.set_theme(id) / themes()     ` + THEMES.map(t => t.id).join(`, `),
     `obtext.fonts()                      Font ids for obtext.set("font", id)`,
-    `obtext.set(name, value) / get(name) loop, manual, pace (relaxed|normal|quick), progress, transparent, uppercase,`,
+    `obtext.set(name, value) / get(name) loop, manual, pace (relaxed|normal|quick), progress, transparent, uppercase, live_restart,`,
     `                                    font (` + FONTS.map(f => f.id).join(`|`) + `)`,
     `obtext.state()                      Playback state snapshot`,
     `obtext.on(event, fn)                "slide" | "end" | "state" | "deck"; returns an unsubscribe function`,

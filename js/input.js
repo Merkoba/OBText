@@ -96,6 +96,11 @@ function on_keydown(e) {
     return
   }
 
+  // Typing in a settings field (remote address / password): only Escape (close) gets through
+  if ((e.target instanceof HTMLInputElement) && (e.code !== `Escape`)) {
+    return
+  }
+
   if (e.ctrlKey || e.metaKey || e.altKey) {
     return
   }

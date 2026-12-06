@@ -54,6 +54,10 @@ let deck_prompt_input = document.getElementById(`deck_prompt_input`)
 let btn_deck_prompt_ok = document.getElementById(`btn_deck_prompt_ok`)
 let btn_deck_prompt_cancel = document.getElementById(`btn_deck_prompt_cancel`)
 let settings_saved = document.getElementById(`settings_saved`)
+let remote_switch = document.getElementById(`remote_switch`)
+let remote_url = document.getElementById(`remote_url`)
+let remote_password = document.getElementById(`remote_password`)
+let remote_state = document.getElementById(`remote_state`)
 
 // ---------- State ----------
 
@@ -85,6 +89,12 @@ let deck_stale = false
 let deck_pin = ``
 let deck_sync_timer = null
 let deck_prompt_handler = null
+let remote_link = null
+let remote_id = ``
+let remote_status_timer = null
+let remote_heartbeat_timer = null
+let obs_active = null
+let obs_visible = null
 
 // Split into user-perceived characters so emoji / combined glyphs aren't torn apart
 let grapheme_segmenter = (typeof Intl !== `undefined` && Intl.Segmenter)

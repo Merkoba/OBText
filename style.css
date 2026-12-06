@@ -2290,6 +2290,33 @@ body.uppercase .text-container {
     color: rgba(255, 255, 255, 0.3);
 }
 
+/* Remote control: address / password fields and the connection status */
+.remote-fields {
+    gap: 8px;
+}
+
+.remote-input {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.remote-state {
+    flex-shrink: 0;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.4);
+    white-space: nowrap;
+}
+
+.remote-state[data-status="connected"] {
+    color: var(--neon-green);
+}
+
+.remote-state[data-status="auth"],
+.remote-state[data-status="bad_url"],
+.remote-state[data-status="error"] {
+    color: #ff6b8a;
+}
+
 /* Progress bar turned off in settings */
 body.no-progress .progress-wrap {
     display: none;

@@ -19,6 +19,8 @@ OBText turns plain text into smooth, cyber-aesthetic kinetic typography with 3D 
 - **Smart or Manual Timing**: Durations scale with the amount of text, or set them per slide (`--- 5s`), or make slides wait for <kbd>→</kbd> / a presenter clicker (`--- wait`, or *Manual advance* for all).
 - **Editor Toolbar**: Highlight, timing and new-slide buttons, so you never have to remember the syntax.
 - **Transparent Background**: Float just the text over your video in an OBS Browser Source.
+- **Remote Control**: An OBS dock (`control.html`) that shows every OBText source with its slide and on-air state, steps or restarts them, switches decks and pushes messages on air, through OBS's built-in WebSocket server.
+- **Restart When Live**: In OBS, a source starts over from slide 1 each time its scene goes on air.
 - **Scriptable**: A `window.obtext` API (with live text streaming) for the console, userscripts and extensions.
 - **Inline Text Highlights**: Highlight key phrases with instant inline markup (`*cyan*`, `_pink_`, `~green~`).
 - **Decks**: Save slideshows (text, theme and settings) under a name and switch between them. Every open copy (tabs, OBS Browser Sources) sees changes as soon as you save.
@@ -44,7 +46,7 @@ python3 -m http.server 8080
    - **Width**: `1920` (or `1280` depending on your canvas)
    - **Height**: `1080` (or `720`)
    - **FPS**: `60`
-3. Check **Shutdown source when not visible** (recommended).
+3. Leave **Shutdown source when not visible** unchecked. OBText starts over from slide 1 by itself whenever the source goes on air (*Restart when live* in Settings), and the source keeps its open deck and its [remote](#-remote-control-obs-dock) connection.
 4. It starts playing as soon as it loads. To open the editor or stop / restart playback, right-click the source in OBS and select **Interact**.
 5. Optional: turn on **Transparent background** in Settings so only the text card is drawn over your scene (OBS Browser Sources support transparency; in a normal browser it's shown as a checkerboard). Pick the **Mono** theme too if you want just the text, without the card.
 6. Optional: to have a source always open a certain [deck](#-decks), add this line to its **Custom CSS** box (in the Browser Source properties):
@@ -68,6 +70,24 @@ A **deck** is a saved slideshow: its text plus the theme and every setting (font
 For example, edit the *intro* deck in one source's **Interact** window, press <kbd>Ctrl</kbd>+<kbd>S</kbd>, and another source showing *intro* on air picks it up at its next slide.
 
 > Each browser keeps its own storage: decks made in Firefox or Chrome don't show up in OBS (and vice versa). Make the decks for your stream inside OBS, through **Interact**.
+
+---
+
+## 📡 Remote Control (OBS dock)
+
+`control.html` is a small remote for your OBText sources, meant to sit in OBS as a dock so you never need **Interact** while live. For each OBText page it shows the open deck, the slide counter, the current text and a red **LIVE** badge while the source is on air, with buttons to go back / play or stop / skip / restart and a picker to open another deck. The box at the bottom shows a message right away (like `obtext.show()`) on one page or all of them, then their playlists carry on.
+
+It talks to the sources through OBS's built-in WebSocket server, since an OBS dock can't see the sources' storage directly.
+
+1. In OBS, open **Tools → WebSocket Server Settings**, check **Enable WebSocket server** and copy the password (**Show Connect Info**).
+2. In any OBText source, right-click → **Interact** → Settings (<kbd>S</kbd>) → **Remote control**: paste the password and turn **OBText Remote** on. Doing it once is enough: every OBText source in OBS shares this setting and connects.
+3. Add the remote as a dock: **Docks → Custom Browser Docks**, name it e.g. *OBText* and use `file:///path/to/obtext/control.html` as the URL.
+4. Enter the same password in the dock and press **Connect**. It reconnects by itself from then on.
+
+- On Linux under Wayland, OBS hides **Custom Browser Docks**. Start OBS with `QT_QPA_PLATFORM=xcb obs` (XWayland) to get it, or just open `control.html` in a browser window instead: it works the same, since it only needs the WebSocket server.
+- The remote also works in a normal browser tab, and it can control OBText tabs open in a browser (turn *Remote control* on in their settings too).
+- Several remotes can be open at once.
+- The WebSocket password is stored unencrypted in the browser storage of the sources and of the remote.
 
 ---
 
@@ -165,7 +185,7 @@ The subtle control dock lives in the **top-right corner**:
 
 | Action | Dock Icon | Shortcut | Description |
 | :--- | :---: | :---: | :--- |
-| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, transparent background and progress bar (off by default). Remembered between sessions, or saved with the open deck |
+| **Settings** | ⚙️ | <kbd>S</kbd> | Theme, font, all caps, loop, manual advance, reading pace, restart when live, transparent background and progress bar (off by default). Remembered between sessions, or saved with the open deck. Also holds the [remote control](#-remote-control-obs-dock) connection |
 | **Edit Slides** | 📝 | <kbd>E</kbd> | Opens the dropdown slide editor |
 | **Start / Stop** | ▶ / ⏹ | <kbd>Space</kbd> | Starts or halts the presentation (it starts by itself when the page loads) |
 | **Next slide** | › | <kbd>→</kbd> / <kbd>PageDown</kbd> | Skips ahead now, or releases a waiting slide |
@@ -204,7 +224,7 @@ obtext.next() / obtext.prev()            // Step slides; next() also releases a 
 obtext.set_theme(id) / obtext.themes()   // neon, sunset, aurora, terminal, paper, mono
 obtext.set(name, value) / obtext.get(name)
                                          // loop, manual, pace ("relaxed" | "normal" | "quick"), progress, transparent,
-                                         // font, uppercase
+                                         // font, uppercase, live_restart
 obtext.fonts()                           // sans, sans-light, rounded, serif, condensed, mono
 obtext.state()                           // { running, waiting, done, streaming, interrupting, queued, index, count, theme, deck, settings }
 obtext.on(event, fn)                     // "slide" | "end" | "state" | "deck"; returns an unsubscribe function
@@ -301,12 +321,15 @@ Each font is a `[data-font="..."]` block in `style.css` with its own weight, let
 ```text
 obtext/
 ├── index.html           # Stage, dock, editor / settings / info markup; loads the scripts in order
+├── control.html         # OBText Remote (OBS dock): controls OBText pages through OBS's WebSocket server
 ├── style.css            # Themes, fonts, animations, dock, modals and responsive styles
+├── control.css          # OBText Remote styles
 ├── favicon.svg          # Tab icon
 ├── js/
 │   ├── config.js        # Constants: timing, themes, fonts, settings, markup rules
 │   ├── state.js         # DOM element lookups and shared mutable state
 │   ├── utils.js         # Character splitting, tracked timeouts, storage, particles
+│   ├── obsws.js         # Minimal obs-websocket client (handshake, SHA-256 auth, custom events)
 │   ├── parse.js         # Script parsing: separators / timing, highlights, durations
 │   ├── render.js        # Slide DOM, character in / out animation, progress bar
 │   ├── playback.js      # Slide flow, next / prev, interrupts, play / stop / pause, dock UI
@@ -315,6 +338,9 @@ obtext/
 │   ├── modals.js        # Editor / settings / info modals, Apply
 │   ├── decks.js         # Saved decks: save / open / rename / delete, live sync, OBS pinning
 │   ├── editor_tools.js  # Editor toolbar and the new-slide / timing popover
+│   ├── remote.js        # Remote control, page side: status reports and commands
+│   ├── obs.js           # OBS source events: restart when live, on-air state
+│   ├── control.js       # OBText Remote (control.html only)
 │   ├── input.js         # Load intro, cursor hiding, keyboard shortcuts
 │   ├── api.js           # window.obtext
 │   └── main.js          # Wiring and startup (loads last)

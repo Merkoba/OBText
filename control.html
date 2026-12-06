@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OBText Remote</title>
+    <meta name="description" content="Remote control for OBText pages through OBS's WebSocket server.">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="control.css">
+</head>
+
+<body>
+    <header class="top">
+        <span class="top-title">OBText Remote</span>
+
+        <span class="conn" id="conn" data-status="off">
+            <i class="conn-dot"></i>
+            <span id="conn_text">Off</span>
+        </span>
+
+        <button class="icon-btn" id="btn_conn" title="Connection settings" aria-label="Connection settings"
+            aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+        </button>
+    </header>
+
+    <!-- OBS WebSocket connection (opens by itself while not connected) -->
+    <section class="panel conn-panel" id="conn_panel" hidden>
+        <label class="field">
+            <span>Address</span>
+            <input id="conn_url" type="text" spellcheck="false" autocomplete="off" placeholder="ws://127.0.0.1:4455">
+        </label>
+
+        <label class="field">
+            <span>Password</span>
+            <input id="conn_password" type="password" autocomplete="off" placeholder="WebSocket server password">
+        </label>
+
+        <button class="btn btn-primary" id="btn_connect">Connect</button>
+
+        <p class="hint">
+            In OBS, turn on <b>Tools → WebSocket Server Settings</b> and copy its password here. In each OBText
+            source, open <b>Settings → Remote control</b>, turn it on and enter the same password (once is
+            enough: every OBText source in OBS shares it).
+        </p>
+    </section>
+
+    <main class="sources" id="source_list"></main>
+
+    <p class="hint empty" id="empty_hint">
+        No OBText pages found. In an OBText source, open <b>Settings → Remote control</b> and turn it on.
+    </p>
+
+    <!-- Send a message that plays on top of the playlist (like obtext.show) -->
+    <section class="panel show-panel">
+        <textarea id="show_text" rows="3" spellcheck="false"
+            placeholder="Show text now… (*cyan* _pink_ ~green~, --- for more slides)"></textarea>
+
+        <div class="show-row">
+            <select id="show_target" aria-label="Send to"></select>
+
+            <label class="check" title="Stays up until next">
+                <input type="checkbox" id="show_wait">
+                <span>Wait</span>
+            </label>
+
+            <button class="btn btn-primary" id="btn_show" title="Show (Ctrl+Enter)">Show</button>
+        </div>
+    </section>
+
+    <script src="js/config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/obsws.js"></script>
+    <script src="js/control.js"></script>
+</body>
+
+</html>

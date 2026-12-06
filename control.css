@@ -1,0 +1,321 @@
+/* OBText Remote (control.html): compact controls sized for an OBS dock */
+
+:root {
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Cantarell, "Noto Sans", "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace;
+    --bg: #0b0b12;
+    --panel: rgba(255, 255, 255, 0.035);
+    --line: rgba(255, 255, 255, 0.08);
+    --text: rgba(255, 255, 255, 0.85);
+    --dim: rgba(255, 255, 255, 0.45);
+    --cyan: #00e5ff;
+    --green: #00ff88;
+    --pink: #ff007f;
+    --purple: #b98bff;
+    --red: #ff3b5c;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 100vh;
+    padding: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 13px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Header ---------- */
+
+.top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.top-title {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+
+.conn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--dim);
+}
+
+.conn-dot,
+.source-dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.conn[data-status="connected"] .conn-dot {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+}
+
+.conn[data-status="connecting"] .conn-dot {
+    background: var(--cyan);
+}
+
+.conn[data-status="auth"] .conn-dot,
+.conn[data-status="bad_url"] .conn-dot,
+.conn[data-status="error"] .conn-dot {
+    background: var(--red);
+}
+
+/* ---------- Buttons and fields ---------- */
+
+.icon-btn {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.icon-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.icon-btn:hover,
+.icon-btn:focus-visible {
+    border-color: rgba(0, 229, 255, 0.4);
+    color: #ffffff;
+    outline: none;
+}
+
+.btn {
+    padding: 7px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-primary {
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--cyan), var(--green));
+    color: #04140c;
+}
+
+.btn:hover,
+.btn:focus-visible {
+    filter: brightness(1.1);
+    outline: none;
+}
+
+input[type="text"],
+input[type="password"],
+textarea,
+select {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--text);
+    font: inherit;
+    outline: none;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: rgba(0, 229, 255, 0.4);
+}
+
+textarea {
+    resize: vertical;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--dim);
+}
+
+.hint {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--dim);
+}
+
+.hint b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.empty {
+    padding: 4px 2px;
+}
+
+/* ---------- Sources ---------- */
+
+.sources {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.source {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+}
+
+/* On air in OBS */
+.source.live {
+    border-color: rgba(255, 59, 92, 0.55);
+    box-shadow: inset 3px 0 0 var(--red);
+}
+
+.source-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.source-dot[data-state="running"] {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+}
+
+.source-dot[data-state="waiting"] {
+    background: var(--purple);
+    box-shadow: 0 0 8px var(--purple);
+}
+
+.source-dot[data-state="done"] {
+    background: var(--cyan);
+}
+
+.source-name {
+    overflow: hidden;
+    font-weight: 600;
+    color: #ffffff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.source-tag {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+
+.source.live .source-tag {
+    background: var(--red);
+    color: #ffffff;
+}
+
+.source-state {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--dim);
+}
+
+.source-text {
+    min-height: 1.4em;
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--dim);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.source-controls {
+    display: flex;
+    gap: 6px;
+}
+
+.source-deck {
+    flex: 1;
+    padding: 4px 6px;
+}
+
+/* ---------- Show text ---------- */
+
+.show-panel {
+    margin-top: auto;
+}
+
+.show-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.show-row select {
+    flex: 1;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--dim);
+    cursor: pointer;
+}

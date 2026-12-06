@@ -20,6 +20,23 @@ let STREAM_PAGE_CHARS = 200
 let STREAM_STAGGER = 16
 let STREAM_MIN_HOLD = 1500
 
+// Remote control through OBS's WebSocket server (obs-websocket v5): connection settings are
+// shared by every page that shares storage (all OBText sources in OBS, or tabs of one browser)
+let REMOTE_KEY = `obtext_remote`
+let REMOTE_URL_KEY = `obtext_remote_url`
+let REMOTE_PASSWORD_KEY = `obtext_remote_password`
+let REMOTE_DEFAULT_URL = `ws://127.0.0.1:4455`
+let REMOTE_APP = `obtext`
+let REMOTE_HEARTBEAT = 5000
+let REMOTE_STALE = 12000
+let REMOTE_STATUS_DELAY = 60
+let REMOTE_RETRY_MIN = 2000
+let REMOTE_RETRY_MAX = 30000
+let OBS_WS_SUBPROTOCOL = `obswebsocket.json`
+let OBS_WS_RPC_VERSION = 1
+let OBS_WS_EVENTS_GENERAL = 1
+let OBS_WS_AUTH_FAILED = 4009
+
 // Visuals live in style.css under [data-theme="id"]; swatch is only for the settings preview
 let THEMES = [
   { id: `neon`, name: `Neon`, desc: `Cyber glow, 3D flips`, swatch: [`#07070c`, `#00e5ff`, `#00ff88`, `#ff007f`] },
@@ -56,7 +73,8 @@ let SETTINGS = {
   font: { key: `obtext_font`, value: `sans` },
   uppercase: { key: `obtext_uppercase`, value: false },
   manual: { key: `obtext_manual`, value: false },
-  transparent: { key: `obtext_transparent`, value: false }
+  transparent: { key: `obtext_transparent`, value: false },
+  live_restart: { key: `obtext_live_restart`, value: true }
 }
 
 // The built-in demo slideshow: shown on first run and restorable with the editor's "Load demo" button
